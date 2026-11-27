@@ -4,7 +4,6 @@ interface
 
 uses
   System.Classes,
-  Winapi.Windows,
 {$IFDEF TRIPOBJECTS}
   UnitTripDefs,
 {$ENDIF}
@@ -35,9 +34,9 @@ type
     SkipTrackDialog: boolean;                 // False, For showing fit files.
 
     HasConsole: boolean;                      // False, CmdLine process
-    LookUpWindow: HWND;                       // 0, Window handle
+    LookUpWindow: UIntPtr;                    // 0, Window handle (HWND)
                                               // Used to send progress messages when looking up addresses
-    LookUpMessage: UINT;                      // 0, Message Id
+    LookUpMessage: LongWord;                  // 0, Message Id (UINT)
                                               // Used to send progress messages when looking up addresses
 
     ProcessSubClass: boolean;                 // True, Allow clearing the subclass,
@@ -188,9 +187,11 @@ type
     class function GetMinDistTrackPoints: integer;
     class function GetMinTimeTrackPoints: integer;
     class function GetMinDistKmlPoints: integer;
+    {$IFDEF REGISTRYKEYS}
     class function Trk2RtOptions: string;
     class procedure SetTrk2RtExportPerc(AValue: integer);
     class function GetTrk2RtExportPerc: integer;
+    {$ENDIF}
     class function DescriptionFromRoadClass(const RoadClass: byte): string;
     class function UnsafeModels: boolean;
     class function SafeModel2Write(ATripModel: TTripModel): boolean;
@@ -214,6 +215,9 @@ uses
   UnitRegistry,
   UnitRegistryKeys,
   UnitModelConv,
+{$ENDIF}
+{$IFDEF ANDROID}
+  UnitAndGarmin,
 {$ENDIF}
   UnitVerySimpleXml,
   UnitStringUtils;
@@ -310,11 +314,13 @@ begin
 
 {$IFDEF TRIPOBJECTS}
   TripModel := TTripModel.XT;
+{$IFDEF REGISTRYKEYS}
   VehicleProfileGuid := DEF_VehicleProfileGuid;
   VehicleProfileHash := 0;
   VehicleId := DEF_VehicleId;
   VehicleProfileTruckType := DEF_VehicleProfileTruckType;
   VehicleProfileName := DEF_VehicleProfileName;
+{$ENDIF}
   AvoidancesChangedTimeAtSave := 0;
   AllowGrouping := true;
   TripOption := TTripOption.ttCalc;
@@ -340,13 +346,18 @@ begin
   AdvInclScenic := true;
   ExploreUUIDList := nil;
   //GeoApify
+  {$IFDEF REGISTRYKEYS}
   GeoApifyMinDistTurn := Reg_GeoApifyMinDistTurn_Val;
   GeoApifyColor := Reg_GeoApifyColor_Val;
+  {$ENDIF}
 {$ENDIF}
 
 {$IFDEF REGISTRYKEYS}
   if (Assigned(SetProcessOptions)) then
     SetProcessOptions.SetFixedPrefs(Self);
+{$ENDIF}
+{$IFDEF ANDROID}
+  SetProcessOptions.SetAndroidProcessOptions(Self);
 {$ENDIF}
 
   if (Assigned(FOnSetFuncPrefs)) then
@@ -445,19 +456,32 @@ end;
 
 class function TProcessOptions.GetMinDistTrackPoints: integer;
 begin
+{$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_MinDistTrackPoints, 0);  // 0=No filter
+{$ELSE}
+  result := 0;
+{$ENDIF}
 end;
 
 class function TProcessOptions.GetMinTimeTrackPoints: integer;
 begin
+{$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_MinTimeTrackPoints, 60);
+{$ELSE}
+  result := 60;
+{$ENDIF}
 end;
 
 class function TProcessOptions.GetMinDistKmlPoints: integer;
 begin
+{$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_MinDistKmlPoints, 0);  // 0=No filter
+{$ELSE}
+  result := 0;
+{$ENDIF}
 end;
 
+{$IFDEF REGISTRYKEYS}
 class function TProcessOptions.Trk2RtOptions: string;
 begin
   result := Format('%s exportPercent=%1.2f',
@@ -474,6 +498,7 @@ class function TProcessOptions.GetTrk2RtExportPerc: integer;
 begin
   result := GetRegistry(Reg_Trk2RtExportPerc_Key, Reg_Trk2RtExportPerc_Val);
 end;
+{$ENDIF}
 
 class function TProcessOptions.DescriptionFromRoadClass(const RoadClass: byte): string;
 begin
@@ -498,17 +523,29 @@ end;
 
 class function TProcessOptions.UnsafeModels: boolean;
 begin
+{$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_UnsafeModels, false);
+{$ELSE}
+  result := true;
+{$ENDIF}
 end;
 
 class function TProcessOptions.SafeModel2Write(ATripModel: TTripModel): boolean;
 begin
+{$IFDEF REGISTRYKEYS}
   result := UnsafeModels or TModelConv.SafeModel2Write(ATripModel);
+{$ELSE}
+  result := true;
+{$ENDIF}
 end;
 
 class function TProcessOptions.MaxViaPoints: integer;
 begin
+{$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_MaxViaPoints_Key, Reg_MaxViaPoints_Val);
+{$ELSE}
+  result := 31;
+{$ENDIF}
 end;
 
 function TProcessOptions.GetKurvigerUrl(Rte: TObject): string;

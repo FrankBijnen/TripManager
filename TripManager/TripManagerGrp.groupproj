@@ -6,6 +6,9 @@
         <Projects Include="TripManager.dproj">
             <Dependencies/>
         </Projects>
+        <Projects Include="..\GpxXfer\GpxXfer.dproj">
+            <Dependencies/>
+        </Projects>
         <Projects Include="hhcfix.dproj">
             <Dependencies/>
         </Projects>
@@ -29,6 +32,15 @@
     <Target Name="TripManager:Make">
         <MSBuild Projects="TripManager.dproj" Targets="Make"/>
     </Target>
+    <Target Name="GpxXfer">
+        <MSBuild Projects="..\GpxXfer\GpxXfer.dproj"/>
+    </Target>
+    <Target Name="GpxXfer:Clean">
+        <MSBuild Projects="..\GpxXfer\GpxXfer.dproj" Targets="Clean"/>
+    </Target>
+    <Target Name="GpxXfer:Make">
+        <MSBuild Projects="..\GpxXfer\GpxXfer.dproj" Targets="Make"/>
+    </Target>
     <Target Name="hhcfix">
         <MSBuild Projects="hhcfix.dproj"/>
     </Target>
@@ -48,13 +60,13 @@
         <MSBuild Projects="ModelParams.dproj" Targets="Make"/>
     </Target>
     <Target Name="Build">
-        <CallTarget Targets="TripManager;hhcfix;ModelParams"/>
+        <CallTarget Targets="TripManager;GpxXfer;hhcfix;ModelParams"/>
     </Target>
     <Target Name="Clean">
-        <CallTarget Targets="TripManager:Clean;hhcfix:Clean;ModelParams:Clean"/>
+        <CallTarget Targets="TripManager:Clean;GpxXfer:Clean;hhcfix:Clean;ModelParams:Clean"/>
     </Target>
     <Target Name="Make">
-        <CallTarget Targets="TripManager:Make;hhcfix:Make;ModelParams:Make"/>
+        <CallTarget Targets="TripManager:Make;GpxXfer:Make;hhcfix:Make;ModelParams:Make"/>
     </Target>
     <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
     <ItemGroup Condition="'$(BuildGroup)'=='Release'">
@@ -62,6 +74,12 @@
             <ProjectGuid>{ACB9D082-F10D-4FB3-BB5F-BF7F53BAE07A}</ProjectGuid>
             <Configurations>Release</Configurations>
             <Platforms>Win32</Platforms>
+            <Enabled>True</Enabled>
+        </BuildGroupProject>
+        <BuildGroupProject Include="..\GpxXfer\GpxXfer.dproj">
+            <ProjectGuid>{399F33CB-E12B-4804-BAA0-F6E31262A9E7}</ProjectGuid>
+            <Configurations>Release</Configurations>
+            <Platforms>Android64</Platforms>
             <Enabled>True</Enabled>
         </BuildGroupProject>
         <BuildGroupProject Include="ModelParams.dproj">

@@ -3,7 +3,7 @@ unit UnitTripDefs;
 interface
 
 uses
-  System.Classes;
+  System.SysUtils, System.Classes;
 
 type
   TTripModel        = (XT,
@@ -158,6 +158,54 @@ type
     class function DateTimeAsCardinal(ADateTime: TDateTime): Cardinal;
     class function CardinalAsDateTime(ACardinal: Cardinal): TDateTime;
     class function CardinalAsDateTimeString(ACardinal: Cardinal): string;
+  end;
+
+  TTripFuncs = class
+    class function DefRoutePref2Desc(ARoutePref: TRoutePreference): string;
+    class function UdbDataHndlPref2Desc(const AUdbRoutePref: byte;
+                                        const AModel: TTripModel): string;
+    class function RoutePref2Desc(const ARoutePref: TRoutePreference;
+                                  const AModel: TTripModel;
+                                  const OnlySupported: boolean = true): string;
+    class function Desc2RoutePref(const ADesc: string;
+                                  const AModel: TTripModel;
+                                  const OnlySupported: boolean = true): TRoutePreference;
+    class function Expl2GpxDesc(const ARoutePreference: TRoutePreference): string;
+    class function DefaultTransportMode(const AModel: TTripmodel): string;
+    class function TripModelDescription(ATripModel: TTripModel): string;
+    class procedure WriteSwap(AStream: TMemoryStream; I: smallint);
+    class procedure WriteSwap32(AStream: TMemoryStream; I: Cardinal); overload;
+    class procedure WriteSwap32(AStream: TMemoryStream; I: Single); overload;
+    class function CoordAsDec(CoordInt: integer): double; overload;
+    class function CoordAsDec(const ACoord: string): double; overload;
+    class function CoordAsInt(CoordDec: double): integer;
+    class function FormatMapCoords(Lat, Lon: double): string;
+    class function FromPrivate(const AnUCS4String: UCS4String): UCS4String;
+    class procedure ToPrivate(var AnUCS4String: UCS4String);
+    class procedure WideStringToUCS4Array(AWideString: WideString; var AnUCS4Array: array of UCS4Char);
+    class function UCS4ByteArrayToString(AnUCS4ByteArray: TBytes): string;
+    class procedure WideStringToWideArray(AWideString: WideString; AWideArray: TBytes);
+    class procedure GenShapeBitmap(const NumShapes: integer; OBuf: PByte);
+    class function ReadKeyVAlues(AStream: TStream;
+                                 var Initiator: AnsiChar;
+                                 var KeyLen: Cardinal;
+                                 var KeyName: ShortString;
+                                 var ValueLen: Cardinal;
+                                 var DataType: Byte): integer;
+    class function GetClassFromKeyName(const AKeyName: ShortString): TPersistentClass;
+  end;
+
+  TRoutePrefFuncs = class
+    class function RoutePreference(AValue: string; AModel: TTripmodel): TRoutePreference;
+    class function AdvLevel(AValue: string): TAdvlevel;
+    class function ModelEditMode(AModel: TTripmodel): TItemEditMode;
+    class function ModelPickList(AModel: TTripmodel): string;
+  end;
+
+  TTransportModeFuncs = class
+    class function TransPortMethod(AValue: string): TTransportMode;
+    class function ModelEditMode(AModel: TTripmodel): TItemEditMode;
+    class function ModelPickList(AModel: TTripmodel): string;
   end;
 
 const
@@ -526,22 +574,12 @@ resourcestring
   TRP_ERR_No_Valid_Trip   = 'Not a valid trip file: %s';
   TRP_ERR_Model_Not_Supp  = 'Model not supported';
 
-function UdbDataHndlPref2Desc(const AUdbRoutePref: byte;
-                              const AModel: TTripModel): string;
-
-function RoutePref2Desc(const ARoutePref: TRoutePreference;
-                        const AModel: TTripModel;
-                        const OnlySupported: boolean = true): string;
-function Desc2RoutePref(const ADesc: string;
-                        const AModel: TTripModel;
-                        const OnlySupported: boolean = true): TRoutePreference;
-function Expl2GpxDesc(const ARoutePreference: TRoutePreference): string;
-function DefaultTransportMode(const AModel: TTripmodel): string;
 
 implementation
 
 uses
-  System.SysUtils, System.DateUtils, System.StrUtils;
+  System.DateUtils, System.StrUtils, System.TypInfo, System.Math,
+  UnitStringUtils;
 
 class function TUnixDateConv.DateTimeAsCardinal(ADateTime: TDateTime): Cardinal;
 var
@@ -800,7 +838,7 @@ begin
   end;
 end;
 
-function DefRoutePref2Desc(ARoutePref: TRoutePreference): string;
+class function TTripFuncs.DefRoutePref2Desc(ARoutePref: TRoutePreference): string;
 begin
   if (ARoutePref = TRoutePreference.rmNA) then
     result := RoutePrefRecs[cmNA].Desc
@@ -808,8 +846,8 @@ begin
     result := Format('%s (0x%s)', [ToBeDefined, IntTohex(Ord(ARoutePref), 2)]);
 end;
 
-function UdbDataHndlPref2Desc(const AUdbRoutePref: byte;
-                              const AModel: TTripModel): string;
+class function TTripFuncs.UdbDataHndlPref2Desc(const AUdbRoutePref: byte;
+                                               const AModel: TTripModel): string;
 var
   AXlate: TUdbDataHndlXlateRec;
 begin
@@ -831,9 +869,9 @@ begin
   result := RoutePref2Desc(TRoutePreference(AUdbRoutePref), AModel);
 end;
 
-function RoutePref2Desc(const ARoutePref: TRoutePreference;
-                        const AModel: TTripModel;
-                        const OnlySupported: boolean = true): string;
+class function TTripFuncs.RoutePref2Desc(const ARoutePref: TRoutePreference;
+                                         const AModel: TTripModel;
+                                         const OnlySupported: boolean = true): string;
 var
   ModelCalcMode: TCalcMode;
 begin
@@ -851,9 +889,9 @@ begin
   end;
 end;
 
-function Desc2RoutePref(const ADesc: string;
-                        const AModel: TTripModel;
-                        const OnlySupported: boolean = true): TRoutePreference;
+class function TTripFuncs.Desc2RoutePref(const ADesc: string;
+                                         const AModel: TTripModel;
+                                         const OnlySupported: boolean = true): TRoutePreference;
 var
   ModelCalcMode: TCalcMode;
 begin
@@ -875,7 +913,7 @@ begin
   end;
 end;
 
-function Expl2GpxDesc(const ARoutePreference: TRoutePreference): string;
+class function TTripFuncs.Expl2GpxDesc(const ARoutePreference: TRoutePreference): string;
 var
   ACalcMode: TCalcMode;
   ARoutePrefRec: TRoutePrefRec;
@@ -889,13 +927,243 @@ begin
   end;
 end;
 
-function DefaultTransportMode(const AModel: TTripmodel): string;
+class function TTripFuncs.DefaultTransportMode(const AModel: TTripmodel): string;
 begin
   result := '';
   if (tmMotorcycling in TransportModesSuppported[AModel]) then
     IntToIdent(Ord(tmMotorcycling), result, TransportModeMap)
   else if (tmAutoMotive in TransportModesSuppported[AModel]) then
     IntToIdent(Ord(tmAutoMotive), result, TransportModeMap);
+end;
+
+class function TTripFuncs.TripModelDescription(ATripModel: TTripModel): string;
+begin
+  result := GetEnumName(TypeInfo(TTripModel), Ord(ATripModel));
+end;
+
+class procedure TTripFuncs.WriteSwap(AStream: TMemoryStream; I: smallint);
+var
+  Tmp: smallint;
+begin
+  Tmp := Swap(I);
+  AStream.Write(Tmp, SizeOf(Tmp));
+end;
+
+class procedure TTripFuncs.WriteSwap32(AStream: TMemoryStream; I: Cardinal);
+var
+  Tmp: Cardinal;
+begin
+  Tmp := Swap32(I);
+  AStream.Write(Tmp, SizeOf(Tmp));
+end;
+
+class procedure TTripFuncs.WriteSwap32(AStream: TMemoryStream; I: Single);
+var
+  Tmp: Single;
+begin
+  Tmp := Swap32(I);
+  AStream.Write(Tmp, SizeOf(Tmp));
+end;
+
+class function TTripFuncs.CoordAsDec(CoordInt: integer): double;
+begin
+  result := SimpleRoundTo(CoordInt / 4294967296 * 360, -10);
+end;
+
+class function TTripFuncs.CoordAsDec(const ACoord: string): double;
+begin
+  if not TryStrToFloat(ACoord, result, FloatFormatSettings) then
+    result := 0;
+end;
+
+class function TTripFuncs.CoordAsInt(CoordDec: double): integer;
+begin
+  result := Round(SimpleRoundTo(CoordDec, -10) * 4294967296 / 360);
+end;
+
+class function TTripFuncs.FormatMapCoords(Lat, Lon: double): string;
+begin
+  result := Format(Format('%s, %s', [Trip_Coord_Decimals, Trip_Coord_Decimals]),
+                  [Lat, Lon], FloatFormatSettings);
+end;
+
+// For some reason the degree character ° is stored on the Zumo as 0xe0b0 and not just 0xb0
+// For converting to and from Unicode these 2 functions are used.
+class function TTripFuncs.FromPrivate(const AnUCS4String: UCS4String): UCS4String;
+var
+  Index: integer;
+begin
+  result := Copy(AnUCS4String);
+  for Index := Low(result) to High(result) do
+  begin
+    case result[Index] of
+      $0000e0b0:
+        result[Index] := $000000b0;
+    end;
+  end;
+end;
+
+class procedure TTripFuncs.ToPrivate(var AnUCS4String: UCS4String);
+var
+  Index: integer;
+begin
+  for Index := Low(AnUCS4String) to High(AnUCS4String) do
+  begin
+    case AnUCS4String[Index] of
+      $000000b0:
+        AnUCS4String[Index] := $0000e0b0;
+    end;
+  end;
+end;
+
+class procedure TTripFuncs.WideStringToUCS4Array(AWideString: WideString; var AnUCS4Array: array of UCS4Char);
+var
+  AUCS4String: UCS4String;
+  MaxLen: Cardinal;
+begin
+  AUCS4String := WideStringToUCS4String(AWideString);
+  MaxLen := Min(Length(AWideString), High(AnUCS4Array));
+  Move(AUCS4String[0], AnUCS4Array[0], MaxLen * SizeOf(UCS4Char));
+end;
+
+class function TTripFuncs.UCS4ByteArrayToString(AnUCS4ByteArray: TBytes): string;
+var
+  Len: integer;
+  AUCS4String: UCS4String;
+begin
+  Len := Length(AnUCS4ByteArray);
+  SetLength(AUCS4String, (Len div SizeOf(UCS4Char)) +1);
+  Move(AnUCS4ByteArray[0], AUCS4String[0], Len);
+  result := UCS4StringToUnicodeString(AUCS4String);
+  SetLength(result, StrLen(PChar(result)));  // Drop trailing zeroes
+end;
+
+class procedure TTripFuncs.WideStringToWideArray(AWideString: WideString; AWideArray: TBytes);
+var
+  MaxLen: Cardinal;
+begin
+  MaxLen := Min(Length(AWideString) * SizeOf(WideChar), High(AWideArray) +1);
+  Move(AWideString[1], AWideArray[0], MaxLen);
+end;
+
+class procedure TTripFuncs.GenShapeBitmap(const NumShapes: integer; OBuf: PByte);
+var
+  Index: integer;
+  OrByte: byte;
+begin
+  OrByte := 2;
+  OBuf^ := 0;
+  for Index := 1 to NumShapes do
+  begin
+    OBuf^ := OBuf^ or OrByte;
+
+    if (OrByte <> 128) then
+      OrByte := OrByte shl 1
+    else
+    begin
+      OrByte := 1;
+      Inc(OBuf);
+    end;
+  end;
+end;
+
+class function TTripFuncs.ReadKeyVAlues(AStream: TStream;
+                                        var Initiator: AnsiChar;
+                                        var KeyLen: Cardinal;
+                                        var KeyName: ShortString;
+                                        var ValueLen: Cardinal;
+                                        var DataType: Byte): integer;
+begin
+  result := AStream.Read(Initiator, SizeOf(Initiator));
+  if (result = 0) or
+     (Initiator <> biInitiator) then
+    exit(0);
+
+  result := AStream.Read(KeyLen, SizeOf(KeyLen));
+  if (result = 0) then
+    exit(0);
+  KeyLen := Swap32(KeyLen);
+
+  result := AStream.Read(KeyName[1], Keylen);
+  if (result = 0) then
+    exit(0);
+  KeyName[0] := AnsiChar(result);
+
+  result := AStream.Read(ValueLen, SizeOf(ValueLen));
+  if (result = 0) then
+    exit(0);
+  ValueLen := Swap32(ValueLen);
+
+  result := AStream.Read(DataType, SizeOf(DataType));
+end;
+
+class function TTripFuncs.GetClassFromKeyName(const AKeyName: ShortString): TPersistentClass;
+begin
+  result := GetClass(Format('T%s', [AKeyName]));
+end;
+
+class function TRoutePrefFuncs.RoutePreference(AValue: string; AModel: TTripmodel): TRoutePreference;
+begin
+  result := TTripFuncs.Desc2RoutePref(AValue, AModel);
+end;
+
+class function TRoutePrefFuncs.AdvLevel(AValue: string): TAdvlevel;
+var
+  AdvLevel: integer;
+begin
+  if not (IdentToInt(AValue, AdvLevel, AdvLevelMap)) then
+    result := TAdvlevel.advNA
+  else
+    result := TAdvlevel(AdvLevel);
+end;
+
+class function TRoutePrefFuncs.ModelEditMode(AModel: TTripmodel): TItemEditMode;
+begin
+  if (HasAllLinks[AModel]) then // Nuvi 2595
+    result := TItemEditMode.emNone
+  else
+    result := TItemEditMode.emPickList;
+end;
+
+class function TRoutePrefFuncs.ModelPickList(AModel: TTripmodel): string;
+var
+  ACalcMode: TCalcMode;
+begin
+  result := '';
+  for ACalcMode in CalcModesSuppported[AModel] do
+    result := result + RoutePrefRecs[ACalcMode].Desc + #10;
+end;
+
+class function TTransportModeFuncs.TransPortMethod(AValue: string): TTransportMode;
+var
+  TransPortMethod: integer;
+begin
+  if not (IdentToInt(AValue, TransPortMethod, TransportModeMap)) then
+    result := TTransportMode.tmMotorcycling
+  else
+    result := TTransportMode(TransPortMethod);
+end;
+
+class function TTransportModeFuncs.ModelEditMode(AModel: TTripmodel): TItemEditMode;
+begin
+  // EditMode not used for AllLinks (Nuvi 2595)
+  if (HasAllLinks[AModel]) then
+    result := TItemEditMode.emNone
+  else
+    result := TItemEditMode.emPickList;
+end;
+
+class function TTransportModeFuncs.ModelPickList(AModel: TTripmodel): string;
+var
+  ATransportMode: TTransportMode;
+  ATransportIdent: string;
+begin
+  result := '';
+  for ATransportMode in TransportModesSuppported[AModel] do
+  begin
+    if (IntToIdent(Ord(ATransportMode), ATransportIdent, TransportModeMap)) then
+      result := result + ATransportIdent + #10;
+  end;
 end;
 
 end.

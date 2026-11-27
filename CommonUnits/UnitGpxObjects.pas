@@ -5,12 +5,13 @@ interface
 
 uses
   System.Classes,
-  Vcl.ComCtrls,
   UnitVerySimpleXml,
 {$IFDEF KML}
   kml_helper,
 {$ENDIF}
+{$IFDEF MAPUTILS}
   UnitMapUtils,
+{$ENDIF}
 {$IFDEF TRIPOBJECTS}
   UnitTripDefs, UnitTripObjects,
 {$ENDIF}
@@ -21,8 +22,11 @@ uses
   UnitGPI,
 {$ENDIF}
   UnitGpxDefs,
-  UnitProcessOptions,
-  UFrmSelectGpx;
+  UnitProcessOptions
+{$IFDEF FRAMEWORK_VCL}
+  , UFrmSelectGpx
+{$ENDIF}
+  ;
 
 type
   TGPXFiles = array of string;
@@ -64,9 +68,12 @@ type
     FProcessOptions: TProcessOptions;
     function DistanceFormat(Distance: double): string;
     function DebugCoords(Coords: TXmlVSAttributeList): string;
+    function TrackSelectedColor(GPXName, GPXType: string): string;
     function GetTrackColor(ANExtension: TXmlVsNode): string;
+{$IFDEF FRAMEWORK_VCL}
     function GetFirstSubClass(const ExtensionNode: TXmlVSNode): string;
     function MapSegFromSubClass(const CalculatedSubclass: string): integer;
+{$ENDIF}
     function WayPointNotProcessed(WayPoint: TXmlVSNode): boolean;
 {$IFDEF GPI}
     function GPXWayPoint(ACatId, ABmpId, AMediaId, AMp3Id: integer; AWayPoint: TXmlVSNode): TGPXWayPoint;
@@ -163,7 +170,9 @@ type
                                    TrackStringList: TStringList);
     property XmlDocument: TXmlVSDocument read FXmlDocument;
   public
+{$IFDEF FRAMEWORK_VCL}
     var FrmSelectGpx: TFrmSelectGPX;
+{$ENDIF}
     constructor Create(const GPXFile:string;
                        const FunctionPrefs, SavePrefs: TNotifyEvent); overload;
     constructor Create(const GPXFile:string;
@@ -201,7 +210,7 @@ type
     procedure AnalyzeGpx(AllGPXFiles: TGPXFiles = []);
     procedure ProcessTrackLogs(const TempFiles: TGPXFiles;
                                const OutDir: string;
-                               const AStatusBar: TStatusBar = nil);
+                               const AStatusBar: TObject = nil);
     property SubClassList: TStringList read FSubClassList;
     property WayPointList: TXmlVSNodeList read FWayPointList;
     property RouteViaPointList: TXmlVSNodeList read FRouteViaPointList;
@@ -223,10 +232,12 @@ uses
   System.SysUtils, System.TypInfo, System.DateUtils, System.StrUtils, System.IOUtils, System.UITypes,
   System.Math,
   System.Generics.Defaults, System.Generics.Collections,
+  Xml.VerySimple,
   Xml.XMLIntf,
 
+{$IFDEF FRAMEWORK_VCL}
   Winapi.Windows,
-
+  Vcl.ComCtrls,
   Vcl.Dialogs,
 {$IFDEF OSMMAP}
   UnitOSMMap,
@@ -235,6 +246,9 @@ uses
   UnitModelConv,
 {$ENDIF}
   UnitRedirect,
+{$ELSE}
+  FMX.Dialogs,
+{$ENDIF}
   UnitStringUtils;
 
 type
@@ -293,7 +307,9 @@ end;
 
 procedure TGPXfile.FreeGlobals;
 begin
+{$IFDEF FRAMEWORK_VCL}
   FrmSelectGpx.Free;
+{$ENDIF}
   FProcessOptions.Free;
   FreeAndNil(FRouteViaPointList);
   FreeAndNil(FWayPointFromRouteList);
@@ -315,7 +331,9 @@ begin
   FWayPointsProcessedList := TStringList.Create;
   FSubClassList := TStringList.Create;
   FXmlDocument := TXmlVSDocument.Create;
+{$IFDEF FRAMEWORK_VCL}
   FrmSelectGpx := TFrmSelectGPX.Create(nil);
+{$ENDIF}
 end;
 
 procedure TGPXfile.ClearGlobals;
@@ -516,6 +534,15 @@ begin
   end;
 end;
 
+function TGPXfile.TrackSelectedColor(GPXName, GPXType: string): string;
+begin
+{$IFDEF FRAMEWORK_VCL}
+  result := FrmSelectGPX.TrackSelectedColor(GPXName, GPXType);
+{$ELSE}
+  result := 'Blue';
+{$ENDIF}
+end;
+
 function TGPXfile.GetTrackColor(ANExtension: TXmlVsNode): string;
 begin
   result := '';
@@ -525,6 +552,7 @@ begin
     result := ProcessOptions.DefTrackColor;
 end;
 
+{$IFDEF FRAMEWORK_VCL}
 function TGPXfile.GetFirstSubClass(const ExtensionNode: TXmlVSNode): string;
 var
   GpxxRptNode: TXmlVSNode;
@@ -553,6 +581,7 @@ begin
                     Copy(CalculatedSubclass, 1, 2);
   result := StrToIntDef(Reversed, 0);
 end;
+{$ENDIF}
 
 procedure TGPXfile.ComputeDistance(RptNode: TXmlVSNode);
 begin
@@ -987,8 +1016,10 @@ var
   RptNode, ExtensionsNode, RtePtShapingPoint, RtePtViaPoint: TXmlVSNode;
   WptName, Symbol, ViaPtName, ShapePtName: string;
   IsShapePt: boolean;
+{$IFDEF FRAMEWORK_VCL}
   CalculatedSubClass, MapName, MapSegName: string;
   MapSeg: integer;
+{$ENDIF}
 begin
   Symbol := FindSubNodeValue(RtePtNode, 'sym');
   ExtensionsNode := RtePtNode.Find('extensions');
@@ -1009,6 +1040,7 @@ begin
           (RtePtExtension.ChildNodes[0].NodeType = TXmlVSNodeType.ntComment) do
       RtePtExtension.ChildNodes.Delete(0);
 
+{$IFDEF MAPUTILS}
     CalculatedSubClass := GetFirstSubClass(RtePtExtension);
     MapSeg := MapSegFromSubClass(CalculatedSubClass);
     if (MapSeg <> 0) then
@@ -1023,6 +1055,7 @@ begin
       else
         RtePtExtension.InsertChild('', 0, TXmlVSNodeType.ntComment).NodeValue :='Map segment: '+ IntToStr(MapSeg);
     end;
+{$ENDIF}
   end;
 
   // Begin
@@ -1774,7 +1807,22 @@ end;
 
 procedure TGPXfile.ProcessTrackLogs(const TempFiles: TGPXFiles;
                                     const OutDir: string;
-                                    const AStatusBar: TStatusBar = nil);
+                                    const AStatusBar: TObject = nil);
+
+procedure UpdateStatusBar(const Text0: string; const Text1: string = '');
+begin
+{$IFDEF FRAMEWORK_VCL}
+  if Assigned(AStatusBar) then
+    with TStatusBar(AStatusBar) do
+    begin
+      Panels[0].Text := Text0;
+      if (Text1 <> '') then
+        Panels[1].Text := Text1;
+      Update;
+    end;
+{$ENDIF}
+end;
+
 {$IFDEF TRIPOBJECTS}
 var
   CurrentDayList: TDayList;
@@ -1789,12 +1837,16 @@ var
   TracksXml: TXmlVSDocument;
   TracksRoot: TXmlVSNode;
   OutFile: string;
+{$IFDEF FRAMEWORK_VCL}
   CurCursor: HCURSOR;
+{$ENDIF}
   Comparison: TComparison<TTimedXmlVSNode>;
 {$ENDIF}
 begin
 {$IFDEF TRIPOBJECTS}
+{$IFDEF FRAMEWORK_VCL}
   CurCursor := GetCursor;
+{$ENDIF}
   MinTimeAutoStop := TProcessOptions.GetMinTimeTrackPoints;
   Comparison :=
     function(const Left, Right: TTimedXmlVSNode): Integer
@@ -1802,14 +1854,10 @@ begin
       result := CompareStr(Left.FDateTime, Right.FDateTime);
     end;
 
-  if Assigned(AStatusBar) then
-  begin
-    AStatusBar.Panels[0].Text := 'Analyzing';
-    AStatusBar.Panels[1].Text := Format('%d GPX Files', [Length(Tempfiles)]);
-    AStatusBar.Update;
-  end;
-
+  UpdateStatusBar('Analyzing', Format('%d GPX Files', [Length(Tempfiles)]));
+{$IFDEF FRAMEWORK_VCL}
   SetCursor(CurCursor);
+{$ENDIF}
   AnalyzeGpx(TempFiles);
 
   if not ShowSelectTracks(
@@ -1819,20 +1867,17 @@ begin
      '*', nil) then
     exit;
 
+{$IFDEF FRAMEWORK_VCL}
   SetCursor(CurCursor);
+{$ENDIF}
   DayList := TObjectDictionary<string, TDayList>.Create([doOwnsValues]);
   try
     TracksProcessed := GetSelectedTracks;
     try
       for Track in TracksProcessed do
       begin
-        if Assigned(AStatusBar) then
-        begin
-          AStatusBar.Panels[0].Text := 'Reading tracklog';
-          AStatusBar.Panels[1].Text := Track.NodeValue;
-          AStatusBar.Update;
-        end;
-        DisplayColor := FrmSelectGPX.TrackSelectedColor(Track.Name, Track.Text);
+        UpdateStatusBar('Reading tracklog', Track.NodeValue);
+        DisplayColor := TrackSelectedColor(Track.Name, Track.Text);
         for TrackPoint in Track.ChildNodes do
         begin
           if (TrackPoint.Name <> 'trkpt') then
@@ -1863,21 +1908,12 @@ begin
 
     for TrackDate in DayList.Keys do
     begin
-      if Assigned(AStatusBar) then
-      begin
-        AStatusBar.Panels[0].Text := 'Sorting track log for date';
-        AStatusBar.Panels[1].Text := TrackDate;
-        AStatusBar.Update;
-      end;
+      UpdateStatusBar('Sorting track log for date', TrackDate);
 
       CurrentDayList := DayList[TrackDate];
       CurrentDayList.Sort(TComparer<TTimedXmlVSNode>.Construct(Comparison));
 
-      if Assigned(AStatusBar) then
-      begin
-        AStatusBar.Panels[0].Text := 'Writing track log for date';
-        AStatusBar.Update;
-      end;
+      UpdateStatusBar('Writing track log for date');
 
       TracksXml := TXmlVSDocument.Create;
       TracksXml.Options := [];
@@ -1923,9 +1959,7 @@ begin
       end;
 
     end;
-    AStatusBar.Panels[0].Text := 'Processing track logs finished.';
-    AStatusBar.Panels[1].Text := '';
-    AStatusBar.Update;
+    UpdateStatusBar('Processing track logs finished.', ' ');
   finally
     DayList.Free;
   end;
@@ -1934,12 +1968,15 @@ end;
 
 // Add AllTracks to FrmSelectGpx
 procedure TGPXfile.AddSelectTracks(const TagsToShow: TTagsToShow);
+{$IFDEF FRAMEWORK_VCL}
 var
   Track: TXmlVSNode;
   DisplayColor, RteTrk: string;
   RouteIndex: integer;
   ChildNodeCount: string;
+{$ENDIF}
 begin
+{$IFDEF FRAMEWORK_VCL}
   FrmSelectGPX.AllTracks.Clear;
 
   // Add Wpt line
@@ -1990,15 +2027,19 @@ begin
                                Track.Name + #9 +
                                RteTrk);
   end;
+{$ENDIF}
 end;
 
 // Display the Track selection dialog
 function TGPXfile.ShowSelectTracks(const TagsToShow: TTagsToShow;
                                    const Caption, SubCaption, CheckMask: string;
                                    const AGetPreviewInfo: TOnGetPreviewInfo): boolean;
+{$IFDEF FRAMEWORK_VCL}
 var
   TrackColor: string;
+{$ENDIF}
 begin
+{$IFDEF FRAMEWORK_VCL}
   AddSelectTracks(TagsToShow);
   TrackColor := '';
   if (ProcessOptions.SkipTrackDialog = false) then
@@ -2021,6 +2062,9 @@ begin
       ProcessOptions.TrackColor := FrmSelectGPX.CmbOverruleColor.Text;
     ProcessOptions.DoPrefSaved;
   end;
+{$ELSE}
+  result := true;
+{$ENDIF}
 end;
 
 procedure TGPXfile.DoPostProcess;
@@ -2063,13 +2107,16 @@ begin
 end;
 
 function TGPXfile.SaveSelectionAsXML(const OutFile: string): integer;
+{$IFDEF FRAMEWORK_VCL}
 var
   GPXNode, GpxSubNode, XMLRoot: TXmlVSNode;
   XML: TXmlVSDocument;
   AnItem: TListItem;
   SelectedItem: Char;
+{$ENDIF}
 begin
   result := 0;
+{$IFDEF FRAMEWORK_VCL}
   GpxNode := XmlDocument.ChildNodes.Find('gpx');
   if (GpxNode = nil) then
     exit;
@@ -2123,6 +2170,7 @@ begin
   finally
     XML.Free;
   end;
+{$ENDIF}
 end;
 
 procedure TGPXfile.DoCreateTracks;
@@ -2140,7 +2188,7 @@ begin
 
     for Track in TracksProcessed do
     begin
-      DisplayColor := FrmSelectGPX.TrackSelectedColor(Track.Name, Track.Text);
+      DisplayColor := TrackSelectedColor(Track.Name, Track.Text);
       WriteTrack2XML(TracksRoot, Track, DisplayColor);
     end;
 
@@ -2569,7 +2617,7 @@ begin
   // First add the preferred (trk, or rte)
   for Track in TrackList do
   begin
-    DisplayColor := FrmSelectGPX.TrackSelectedColor(Track.Name, Track.Text);
+    DisplayColor := TrackSelectedColor(Track.Name, Track.Text);
     if (DisplayColor = '') then
       continue;
     if (Track.Text <> Preferred) then
@@ -2581,7 +2629,7 @@ begin
   // Now add not preferred only if not exists
   for Track in TrackList do
   begin
-    DisplayColor := FrmSelectGPX.TrackSelectedColor(Track.Name, Track.Text);
+    DisplayColor := TrackSelectedColor(Track.Name, Track.Text);
     if (DisplayColor = '') then
       continue;
 
@@ -2610,7 +2658,11 @@ end;
 // Waypoints selected. (all or none)
 function TGPXFile.GetSelectedWayPts: boolean;
 begin
+{$IFDEF FRAMEWORK_VCL}
   result := FrmSelectGpx.WayPtsSelected;
+{$ELSE}
+  result := false;
+{$ENDIF}
 end;
 
 procedure TGPXFile.Track2OSMTrackPoints(Track: TXmlVSNode;
@@ -2934,6 +2986,7 @@ begin
 end;
 
 procedure TGPXFile.DoCreateFITPoints;
+{$IFDEF FRAMEWORK_VCL}
 var
   TracksProcessed: TXmlVSNodeList;
   Track : TXmlVSNode;
@@ -2941,7 +2994,9 @@ var
   TrackPointList: TStringList;
   ResOut, ResErr: string;
   ResExit: DWord;
+{$ENDIF}
 begin
+{$IFDEF FRAMEWORK_VCL}
   TracksProcessed := GetSelectedTracks;
   TrackPointList := TStringList.Create;
   try
@@ -2958,6 +3013,7 @@ begin
     TrackPointList.Free;
     TracksProcessed.Free;
   end;
+{$ENDIF}
 end;
 
 procedure TGPXFile.StripRtePt(const RtePtNode: TXmlVSNode);
@@ -3051,12 +3107,16 @@ begin
 end;
 
 procedure TGPXFile.DoCreateCompleteRoutes;
+{$IFDEF FRAMEWORK_VCL}
 var
   OutFile: string;
+{$ENDIF}
 begin
+{$IFDEF FRAMEWORK_VCL}
   OutFile := FOutDir + ExtractFilename(FGPXFile);
   if not CopyFile(PWideChar(FGPXFile), PWideChar(OutFile), false) then
     raise Exception.Create(Format(GPX_ERR_CouldNotCopy, [FGPXFile, #10, FOutDir]))
+{$ENDIF}
 end;
 
 {$IFDEF TRIPOBJECTS}
@@ -3146,18 +3206,18 @@ begin
       begin
         RtePtCalculationMode := RtePtViaPoint.Find('trp:CalculationMode');
         if (RtePtCalculationMode <> nil) then
-          Location2Add.RoutePref := TmRoutePreference.RoutePreference(RtePtCalculationMode.NodeValue, ProcessOptions.TripModel);
+          Location2Add.RoutePref := TRoutePrefFuncs.RoutePreference(RtePtCalculationMode.NodeValue, ProcessOptions.TripModel);
         if (Location2Add.RoutePref in [TRoutePreference.rmAdventurous]) then
         begin
           Location2Add.AdvLevel := TAdvlevel.advNA;
           RtePtAdvLevel := RtePtExtensions.Find('tm:AdventurousLevel');
           if (RtePtAdvLevel <> nil) then
-            Location2Add.AdvLevel := TmRoutePreference.AdvLevel(RtePtAdvLevel.NodeValue)
+            Location2Add.AdvLevel := TRoutePrefFuncs.AdvLevel(RtePtAdvLevel.NodeValue)
           else
           begin
             RtePtAdvLevel := RtePtViaPoint.Find('trp:AdventurousLevel');
             if (RtePtAdvLevel <> nil) then
-              Location2Add.AdvLevel := TmRoutePreference.AdvLevel(RtePtAdvLevel.NodeValue);
+              Location2Add.AdvLevel := TRoutePrefFuncs.AdvLevel(RtePtAdvLevel.NodeValue);
           end;
         end;
       end;
@@ -3339,7 +3399,7 @@ begin
   begin
     if (RteNode.Name <> 'rte') then // Only want <rte> nodes. No <trk> or <wpt>
       continue;
-    DisplayColor := FrmSelectGPX.TrackSelectedColor(FindSubNodeValue(RteNode, 'name'), RteNode.Name);
+    DisplayColor := TrackSelectedColor(FindSubNodeValue(RteNode, 'name'), RteNode.Name);
     if (DisplayColor = '') then
       continue;
 
@@ -3360,7 +3420,10 @@ var
   TagsToShow: TTagsToShow;
   GpxFileObj: TGPXFile;
   SubCaption: string;
+
+{$IFDEF FRAMEWORK_VCL}
   CrWait, CrNormal: HCURSOR;
+{$ENDIF}
 
   function AddSubCaption(const SubCaption, Element: string): string;
   begin
@@ -3373,8 +3436,10 @@ var
 begin
 
   GpxFileObj := TGPXFile.Create(GPXFile, ForceOutDir, FunctionPrefs, SavePrefs, OutStringList, SeqNo);
+{$IFDEF FRAMEWORK_VCL}
   CrWait := LoadCursor(0,IDC_WAIT);
   CrNormal := SetCursor(CrWait);
+{$ENDIF}
   try
 
     for Func in AllFuncs do
@@ -3399,7 +3464,9 @@ begin
       end;
     end;
 
+{$IFDEF FRAMEWORK_VCL}
     SetCursor(CrWait);
+{$ENDIF}
     GpxFileObj.AnalyzeGpx;
 
     SubCaption := '';
@@ -3439,7 +3506,9 @@ begin
                                           Format('Use the Checkboxes to select Routes/Tracks to add to %s', [SubCaption]),
                                           '*', nil)) then
         exit;
+{$IFDEF FRAMEWORK_VCL}
       SetCursor(CrWait);
+{$ENDIF}
     end;
 
     for Func in AllFuncs  do
@@ -3483,11 +3552,14 @@ begin
     end;
   finally
     GpxFileObj.Free;
+{$IFDEF FRAMEWORK_VCL}
     SetCursor(CrNormal);
+{$ENDIF}
   end;
 end;
 
 class function TGPXFile.CmdLinePostProcess(SetPrefsEvent: TNotifyEvent): boolean;
+{$IFDEF FRAMEWORK_VCL}
 var
   Fs: TSearchRec;
   Rc, Cnt: integer;
@@ -3522,10 +3594,11 @@ var
       Writeln;
     end;
   end;
-
+{$ENDIF}
 begin
-  Cnt := 0;
   result := false;
+ {$IFDEF FRAMEWORK_VCL}
+  Cnt := 0;
   SetLength(Funcs, 0);
   HasConsole := AttachConsole(ATTACH_PARENT_PROCESS);
   try
@@ -3596,6 +3669,7 @@ begin
   finally
     FreeConsole;
   end;
+{$ENDIF}
 end;
 
 initialization

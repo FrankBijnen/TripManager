@@ -61,6 +61,7 @@ type
     Address: string;
   end;
   TGeoApifyRecords = array of TGeoApifyRecord;
+  TOnGetPreviewInfo = function(GPXFileObj: TObject; UpdateDb: boolean): integer of object;
 
 function Debug_Coord2Float(ACoord: integer): string;
 function Coord2Float(ACoord: integer): string;

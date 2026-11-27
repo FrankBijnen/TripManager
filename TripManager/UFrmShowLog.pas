@@ -71,9 +71,6 @@ uses
 
 {$R *.dfm}
 
-var
-  FloatFormatSettings: TFormatSettings; // for FormatFloat -see Initialization
-
 function CoordsFromData(AnObject: TObject): TCoords;
 begin
   result := Default(TCoords);
@@ -334,8 +331,6 @@ end;
 
 procedure TFrmShowLog.FormCreate(Sender: TObject);
 begin
-  FloatFormatSettings.ThousandSeparator := ',';
-  FloatFormatSettings.DecimalSeparator := '.';
   FStyleServices := TStyleManager.ActiveStyle;
   GpxRptList := TList.Create;
 end;

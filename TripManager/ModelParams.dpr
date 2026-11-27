@@ -3,9 +3,11 @@ program ModelParams;
 
 uses
   System.SysUtils,
-  System.Rtti, System.TypInfo,
+  System.Rtti,
+  System.TypInfo,
   WinApi.Windows,
-  UnitTripDefs in '..\CommonUnits\UnitTripDefs.pas';
+  UnitTripDefs in '..\CommonUnits\UnitTripDefs.pas',
+  UnitStringUtils in '..\CommonUnits\UnitStringUtils.pas';
 
 var
   TripModel: TTripModel;

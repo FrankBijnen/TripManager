@@ -21,7 +21,8 @@ uses
   Data.Db, Datasnap.DBClient,
   Monitor, BCHexEditor,
   TripManager_ShellTree, TripManager_ShellList, TripManager_ValEdit, TripManager_ComboBox, TripManager_DBGrid,
-  UnitListViewSort, UnitBaseMTP, UnitTripDefs, UnitTripObjects, UnitGpxDefs, UnitGpxObjects, UnitGpi, UnitExplore,
+  UnitListViewSort, UnitBaseMTP,
+  UnitTripDefs, UnitTripObjects, UnitGpxDefs, UnitGpxObjects, UnitGpi, UnitExplore,
   UnitUSBEvent, Vcl.BaseImageCollection, Vcl.ImageCollection, Vcl.VirtualImageList;
 
 const
@@ -1319,8 +1320,8 @@ begin
     // New triplist for selected model?
     ATripList.TripModel := TModelConv.Display2Trip(TModelConv.GetCurrentDevice);
     ATripList.CreateTemplate(FrmNewTrip.EdNewTrip.Text,
-                             RoutePref2Desc(TRoutePreference.rmFasterTime, ATripList.TripModel),  // faster they all know.
-                             DefaultTransportMode(ATripList.TripModel));
+                             TTripFuncs.RoutePref2Desc(TRoutePreference.rmFasterTime, ATripList.TripModel),  // faster they all know.
+                             TTripFuncs.DefaultTransportMode(ATripList.TripModel));
   end
   else
   begin
@@ -3665,23 +3666,23 @@ begin
     ATripModel := TModelConv.Display2Trip(TModelConv.GetCurrentDevice);
 
     MnuSetTransportMode.Clear;
-    PickList.Text := TmTransportationMode.ModelPickList(ATripModel);
+    PickList.Text := TTransportModeFuncs.ModelPickList(ATripModel);
     for ALine in PickList do
     begin
       ASubMenuItem := TMenuItem.Create(MnuSetTransportMode);
       ASubMenuItem.Caption  := ALine;
-      ASubMenuItem.Tag      := Ord(TmTransportationMode.TransPortMethod(ALine));
+      ASubMenuItem.Tag      := Ord(TTransportModeFuncs.TransPortMethod(ALine));
       ASubMenuItem.OnClick  := TransportModeClick;
       MnuSetTransportMode.Add(ASubMenuItem);
     end;
 
     MnuSetRoutePref.Clear;
-    PickList.Text := TmRoutePreference.ModelPickList(ATripModel);
+    PickList.Text := TRoutePrefFuncs.ModelPickList(ATripModel);
     for ALine in PickList do
     begin
       ASubMenuItem := TMenuItem.Create(MnuSetRoutePref);
       ASubMenuItem.Caption  := ALine;
-      ASubMenuItem.Tag      := Ord(TmRoutePreference.RoutePreference(ALine, ATripModel));
+      ASubMenuItem.Tag      := Ord(TRoutePrefFuncs.RoutePreference(ALine, ATripModel));
       ASubMenuItem.OnClick  := RoutePreferenceClick;
       MnuSetRoutePref.Add(ASubMenuItem);
     end;
@@ -3985,7 +3986,7 @@ var
 
     if (ALocation.RoutePref <> TRoutePreference.rmNA) then
     begin
-      RoutePreference := RoutePref2Desc(ALocation.RoutePref, ATripList.TripModel, false);
+      RoutePreference := TTripFuncs.RoutePref2Desc(ALocation.RoutePref, ATripList.TripModel, false);
       AdventurousLevel := '';
       if (ALocation.RoutePref = TRoutePreference.rmAdventurous) then
          IntToIdent(Ord(ALocation.AdvLevel), AdventurousLevel, AdvLevelMap);

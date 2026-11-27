@@ -40,7 +40,8 @@ implementation
 
 uses
   System.Generics.Collections,
-  UnitProcessOptions, UnitTripDefs, UnitTripObjects;
+  UnitProcessOptions,
+  UnitTripDefs, UnitTripObjects;
 
 {$R *.dfm}
 
@@ -159,7 +160,7 @@ begin
     begin
       Locations.GetSegmentPoints(ViaPt, RoutePointList);
       Location := RoutePointList[0];
-      RoutePreference := RoutePref2Desc(Location.RoutePref, TTripList(CurTripList).TripModel);
+      RoutePreference := TTripFuncs.RoutePref2Desc(Location.RoutePref, TTripList(CurTripList).TripModel);
       FormatString := '%s';
       AdventurousLevel := '';
       if (Location.RoutePref = TRoutePreference.rmAdventurous) then

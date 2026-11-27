@@ -1,17 +1,14 @@
 ﻿unit UnitTripObjects;
-{.$DEFINE DEBUG_POS}
 {.$DEFINE TM_EXTENSIONS} //Shows how to add custom data to trip
 
 interface
 
 uses
-  System.SysUtils, System.Variants, System.Classes, System.Generics.Collections,
-  Winapi.Windows,
+  System.SysUtils, System.Classes, System.Generics.Collections,
   UnitVerySimpleXml, UnitTripOverview, UnitTripDefs, UnitGpxDefs;
 
 type
-
-  TTripList = class;
+  TBaseTripList = class;
 
   TBaseItem = class(TPersistent)
   private
@@ -19,8 +16,8 @@ type
     FStartPos:         Cardinal;
     FEndPos:           Cardinal;
     FCalculated:       boolean;
-    FTripList:         TTripList;
-    procedure Init(ATripList: TTripList);
+    FTripList:         TBaseTripList;
+    procedure Init(ATripList: TBaseTripList);
     procedure Calculate(AStream: TMemoryStream); virtual;
     procedure BeginWrite(AStream: TMemoryStream); virtual;
     procedure WriteValue(AStream: TMemoryStream); virtual; abstract;
@@ -29,17 +26,40 @@ type
     function SubLength: Cardinal; virtual;
     function GetPickList: string; virtual;
     function GetItemEditMode: TItemEditMode; virtual;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); virtual;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); virtual;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); virtual;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); virtual;
     class function GetKey: ShortString;
     property SelStart: Cardinal read FStartPos;
     property SelEnd: Cardinal read FEndPos;
     property ItemEditMode: TItemEditMode read GetItemEditMode;
     property PickList: string read GetPickList;
-    property TripList: TTripList read FTripList;
+    property TripList: TBaseTripList read FTripList;
   end;
   TItemList = Tlist<TBaseItem>;
+
+  TBaseTripList = class(TObject)
+  private
+    FModelDescription: string;
+    FTripModel: TTripModel;
+    FTripFileVersion: TTripVersion;
+    FTripInfoList: TTripInfoList;
+    procedure SetTripModel(ATripModel: TTripModel);
+    function GetTripModel: TTripModel;
+    procedure SetTripFileVersion(ATripFileVersion: TTripVersion);
+    function CreateItemFromStream(AKeyName: ShortString;
+                                  AValueLen: Cardinal;
+                                  ADataType: byte;
+                                  AStream: TStream): TBaseItem; virtual; abstract;
+  public
+    constructor Create;
+    destructor Destroy; override;
+    function GetItem(AKey: ShortString): TBaseItem; virtual; abstract;
+    property TripModel: TTripModel read GetTripModel write SetTripModel;
+    property ModelDescription: string read FModelDescription;
+    property TripFileVersion: TTripVersion read FTripFileVersion write SetTripFileVersion;
+    property TripInfoList: TTripInfoList read FTripInfoList write FTripInfoList;
+  end;
 
   TBaseDataItem = class(TBaseItem)
   private
@@ -58,10 +78,10 @@ type
     function GetOffSetLenValue: integer;
     function GetOffSetDataType: integer;
     function GetOffSetValue: integer; virtual;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); virtual;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); virtual;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
     destructor Destroy; override;
     property DisplayName: string read GetName;
     property AsString: string read GetValue write SetValue;
@@ -83,10 +103,10 @@ type
     function GetItemEditMode: TItemEditMode; override;
     procedure SetByte(AByte: byte); virtual;
     procedure SetValue(NewValue: string); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: byte = 0); reintroduce;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: byte = 0); reintroduce;
     destructor Destroy; override;
     property AsByte: byte read FValue write SetByte;
   end;
@@ -99,10 +119,10 @@ type
     function GetValue: string; override;
     function GetItemEditMode: TItemEditMode; override;
     procedure SetValue(NewValue: string); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: Cardinal = 0); reintroduce;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: Cardinal = 0); reintroduce;
     destructor Destroy; override;
     property AsCardinal: Cardinal read FValue write FValue;
   end;
@@ -115,10 +135,10 @@ type
     function GetValue: string; override;
     function GetItemEditMode: TItemEditMode; override;
     procedure SetValue(NewValue: string); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: Single = 0); reintroduce;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: Single = 0); reintroduce;
     destructor Destroy; override;
     property AsSingle: single read FValue write FValue;
   end;
@@ -132,10 +152,10 @@ type
     function GetPickList: string; override;
     function GetItemEditMode: TItemEditMode; override;
     procedure SetValue(NewValue: string); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: boolean = false); reintroduce;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: boolean = false); reintroduce;
     destructor Destroy; override;
     property AsBoolean: boolean read FValue write FValue;
   end;
@@ -154,10 +174,10 @@ type
     FValue:           TVersionValue;
     procedure WriteValue(AStream: TMemoryStream); override;
     function GetValue: string; override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ATripVersion: TTripVersion); reintroduce;
+    constructor Create(ATripList: TBaseTripList; ATripVersion: TTripVersion); reintroduce;
     destructor Destroy; override;
   end;
 
@@ -196,10 +216,10 @@ type
     function GetMapCoords: string;
     function CoordsAsPosnValue(const LatLon: string): TPosnValue;
     procedure SetMapCoords(ACoords: string);
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ALat, ALon: double; ASize: Cardinal); reintroduce;
+    constructor Create(ATripList: TBaseTripList; ALat, ALon: double; ASize: Cardinal); reintroduce;
     destructor Destroy; override;
     property Unknown1: Cardinal read FValue.Unknown1;
     property MapCoords: string read GetMapCoords write SetMapCoords;
@@ -223,11 +243,11 @@ type
     procedure ToUCS4RawBytes(AString: string);
     procedure ToWideRawBytes(AString: string);
     procedure ToRawBytes;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
     // Create from String
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: string); reintroduce; overload;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: string); reintroduce; overload;
     destructor Destroy; override;
   end;
 
@@ -239,7 +259,7 @@ type
     function GetAsUnixDateTime: Cardinal;
     procedure SetAsUnixDateTime(AValue: Cardinal);
   public
-    constructor Create(ATripList: TTripList; AName: ShortString; AValue: TDateTime = 0);
+    constructor Create(ATripList: TBaseTripList; AName: ShortString; AValue: TDateTime = 0);
     property AsUnixDateTime: Cardinal read GetAsUnixDateTime write SetAsUnixDateTime;
   end;
 
@@ -248,8 +268,8 @@ type
   private
     FBytes:            TBytes;
     procedure WriteValue(AStream: TMemoryStream); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
     destructor Destroy; override;
     procedure Clear(Size: integer);
@@ -258,126 +278,126 @@ type
 {*** General Trip info ***}
   TmPreserveTrackToRoute = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmParentTripId = class(TCardinalItem)
   public
-    constructor Create(ATripList: TTripList; AValue: Cardinal = 0);
+    constructor Create(ATripList: TBaseTripList; AValue: Cardinal = 0);
   end;
 
   TmDayNumber = class(TByteItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: byte = $ff);
+    constructor Create(ATripList: TBaseTripList; AValue: byte = $ff);
   end;
 
   TmTripDate = class(TCardinalItem)
   public
-    constructor Create(ATripList: TTripList; AValue: integer = -1);
+    constructor Create(ATripList: TBaseTripList; AValue: integer = -1);
   end;
 
   TmIsDisplayable = class(TBooleanItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = True);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = True);
   end;
 
   TmAvoidancesChanged = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = False);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = False);
   end;
 
   TmIsRoundTrip = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = False);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = False);
   end;
 
   TmParentTripName = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmIsDeviceRoute = class(TBooleanItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = true);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = true);
   end;
 
   TmExploreUuid = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmVehicleProfileTruckType = class(TByteItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: byte);
+    constructor Create(ATripList: TBaseTripList; AValue: byte);
   end;
 
   TmVehicleProfileGuid = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmVehicleProfileName = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmVehicleProfileHash = class(TCardinalItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: Cardinal);
+    constructor Create(ATripList: TBaseTripList; AValue: Cardinal);
   end;
 
   TmVehicleId = class(TCardinalItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: Cardinal);
+    constructor Create(ATripList: TBaseTripList; AValue: Cardinal);
   end;
 
   TmAvoidancesChangedTimeAtSave = class(TUnixDate)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: cardinal);
+    constructor Create(ATripList: TBaseTripList; AValue: cardinal);
   end;
 
   TmOptimized = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmShowLastStopAsShapingPoint = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmTotalTripTime = class(TCardinalItem)
   private
     function GetValue: string; override;
   public
-    constructor Create(ATripList: TTripList; AValue: Cardinal = 0);
+    constructor Create(ATripList: TBaseTripList; AValue: Cardinal = 0);
   end;
 
   TmImported = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TDWordRoutePref = packed record
@@ -394,14 +414,10 @@ type
     procedure SetValue(AValue: string); override;
     function GetItemEditMode: TItemEditMode; override;
     function GetPickList: string; override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ADataType: byte; AValue: TRoutePreference = rmFasterTime);
-    class function RoutePreference(AValue: string; AModel: TTripmodel): TRoutePreference;
-    class function AdvLevel(AValue: string): TAdvlevel;
-    class function ModelEditMode(AModel: TTripmodel): TItemEditMode;
-    class function ModelPickList(AModel: TTripmodel): string;
+    constructor Create(ATripList: TBaseTripList; ADataType: byte; AValue: TRoutePreference = rmFasterTime);
   end;
 
   TmTransportationMode = class(TByteItem)
@@ -410,38 +426,35 @@ type
     procedure SetValue(AValue: string); override;
     function GetItemEditMode: TItemEditMode; override;
     function GetPickList: string; override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: TTransportMode = tmMotorcycling);
-    class function TransPortMethod(AValue: string): TTransportMode;
-    class function ModelEditMode(AModel: TTripmodel): TItemEditMode;
-    class function ModelPickList(AModel: TTripmodel): string;
+    constructor Create(ATripList: TBaseTripList; AValue: TTransportMode = tmMotorcycling);
   end;
 
   TmTotalTripDistance = class(TSingleItem)
   private
     function GetValue: string; override;
   public
-    constructor Create(ATripList: TTripList; AValue: single = 0);
+    constructor Create(ATripList: TBaseTripList; AValue: single = 0);
   end;
 
   TmFileName = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmPartOfSplitRoute = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmTripName = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmAttr = class(TCardinalItem)
@@ -451,74 +464,74 @@ type
     function GetItemEditMode: TItemEditMode; override;
     function GetPickList: string; override;
     function GetRoutePoint: TRoutePoint;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ARoutePoint: TRoutePoint);
+    constructor Create(ATripList: TBaseTripList; ARoutePoint: TRoutePoint);
     class function RoutePoint(AValue: string): TRoutePoint;
     property AsRoutePoint: TRoutePoint read GetRoutePoint;
   end;
 
   TmIsDFSPoint = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmDuration = class(TCardinalItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: integer = -1);
+    constructor Create(ATripList: TBaseTripList; AValue: integer = -1);
   end;
 
   TmArrival = class(TUnixDate)
   public
-    constructor Create(ATripList: TTripList; AValue: TDateTime = 0);
+    constructor Create(ATripList: TBaseTripList; AValue: TDateTime = 0);
   end;
 
   TmAddress = class(TStringItem)
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmIsTravelapseDestination = class(TBooleanItem)
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
   TmShapingRadius = class(TCardinalItem)
   private
     function GetValue: string; override;
     function GetItemEditMode: TItemEditMode; override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: Cardinal = Trip_Dummy_Value);
+    constructor Create(ATripList: TBaseTripList; AValue: Cardinal = Trip_Dummy_Value);
   end;
 
   TmShapingCenter = class(TRawDataItem)
   private
     function GetValue: string; override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
+    constructor Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
   end;
 
   TmName = class(TStringItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmPhoneNumber = class(TStringItem)
   public
-    constructor Create(ATripList: TTripList; AValue: string);
+    constructor Create(ATripList: TBaseTripList; AValue: string);
   end;
 
   TmShaping = class(TBooleanItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; AValue: boolean = false);
+    constructor Create(ATripList: TBaseTripList; AValue: boolean = false);
   end;
 
 {*** XT2, XT3 ***}
@@ -527,7 +540,7 @@ type
   private
     function GetIntToIdent(const Value: word): string; virtual;
     function GetCount: Cardinal;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
     function GetValue: string; override;
     function GetRoutePrefByte(ViaPt: cardinal): byte;
@@ -540,7 +553,7 @@ type
     function GetIntToIdent(const Value: word): string; override;
     function GetItemEditMode: TItemEditMode; override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
     function GetRoutePref(ViaPt: cardinal): TRoutePreference;
   end;
   TmRoutePreferencesAdventurousMode = class(TBaseRoutePreferences)
@@ -548,7 +561,7 @@ type
     function GetIntToIdent(const Value: word): string; override;
     function GetItemEditMode: TItemEditMode; override;
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
     function GetRoutePref(ViaPt: cardinal): TAdvlevel;
   end;
   TBaseAdvRoutePreferences = class(TBaseRoutePreferences)
@@ -559,41 +572,41 @@ type
 
   TmRoutePreferencesAdventurousHillsAndCurves = class(TBaseAdvRoutePreferences)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmRoutePreferencesAdventurousScenicRoads = class(TBaseAdvRoutePreferences)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmRoutePreferencesAdventurousPopularPaths = class(TBaseAdvRoutePreferences)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
 
 {*** XT3 ***}
   TBaseSerializedRoutePref = class(TRawDataItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   end;
   TmSerializedRoutePrefRoundTripRoadType = class(TBaseSerializedRoutePref)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmSerializedRoutePrefRoundTripDirection = class(TBaseSerializedRoutePref)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmSerializedRoutePrefRoundTripMethod  = class(TBaseSerializedRoutePref)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmSerializedRoutePrefRoundTripUnits = class(TBaseSerializedRoutePref)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
   TmSerializedRoutePrefRoundTripLength = class(TBaseSerializedRoutePref)
   public
-    constructor Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
+    constructor Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0); override;
   end;
 
   TTrackPoint = packed record
@@ -638,10 +651,10 @@ type
   TmTrackToRouteInfoMap = class(TRawDataItem)
   private
     FTrackHeader: TTrackHeader;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
+    constructor Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
     procedure InitFromGpxxRpt(RtePts: TObject);
     function GetCoords(Color: string = ''): string;
     property TrackHeader: TTrackHeader read FTrackHeader;
@@ -649,9 +662,9 @@ type
 
   TmGreatRidesInfoMap = class(TRawDataItem)
   private
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
+    constructor Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream); reintroduce;
   end;
 
 {*** Generic Header ***}
@@ -670,7 +683,7 @@ type
     procedure UpdateFromTripList(ItemCount, ASubLength: Cardinal);
     procedure WriteValue(AStream: TMemoryStream); override;
   public
-    constructor Create(ATripList: TTripList); reintroduce;
+    constructor Create(ATripList: TBaseTripList); reintroduce;
     destructor Destroy; override;
     procedure Clear;
     property HeaderValue: TGenericHeaderValue read FValue;
@@ -684,8 +697,8 @@ type
     FDisplayName:     string;
     procedure WriteValue(AStream: TMemoryStream); override;
   public
-    constructor Create(ATripList: TTripList); reintroduce; overload;
-    constructor Create(ATripList: TTripList;
+    constructor Create(ATripList: TBaseTripList); reintroduce; overload;
+    constructor Create(ATripList: TBaseTripList;
                        ARoutePref: TRoutePreference;
                        ATransportMode: TTransportMode); reintroduce; overload;
     destructor Destroy; override;
@@ -704,10 +717,10 @@ type
     FDefTransportMode: TTransportMode;
     procedure Calculate(AStream: TMemoryStream); override;
     procedure WriteValue(AStream: TMemoryStream); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList); reintroduce;
+    constructor Create(ATripList: TBaseTripList); reintroduce;
     destructor Destroy; override;
     procedure Clear;
     procedure AddLink(ALink: Tlink);
@@ -729,7 +742,7 @@ type
     function LocationTmAttr: TmAttr;
     function LocationTmShaping: TmShaping;
   public
-    constructor Create(ATripList: TTripList;
+    constructor Create(ATripList: TBaseTripList;
                        ARoutePref: TRoutePreference = TRoutePreference.rmNA;
                        AAdvLevel: TAdvlevel = TAdvlevel.advNA); reintroduce;
     destructor Destroy; override;
@@ -754,10 +767,10 @@ type
     procedure Calculate(AStream: TMemoryStream); override;
     procedure WriteValue(AStream: TMemoryStream); override;
     function GetViaPointCount: integer;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList); reintroduce;
+    constructor Create(ATripList: TBaseTripList); reintroduce;
     destructor Destroy; override;
     procedure Clear;
     procedure AddLocation(ALocation: TLocation);
@@ -877,22 +890,6 @@ type
     FUdbDirStatus:     TUdbDirStatus;
     FRoadClass:        string;
     FHeading:          Double;
-    constructor Create(ATripList: TTripList;
-                       AModel: TTripModel;
-                       ATripOption:TTripOption;
-                       AName: WideString;
-                       ALat: double = 0;
-                       ALon: double = 0;
-                       APointType: byte = $03); reintroduce; overload;
-    constructor Create(ATripList: TTripList;
-                       AModel: TTripModel;
-                       ATripOption:TTripOption;
-                       ALocation: TLocation); reintroduce; overload;
-    constructor Create(ATripList: TTripList;
-                       AModel: TTripModel;
-                       ATripOption:TTripOption;
-                       GPXSubClass, RoadClass: string;
-                       Lat, Lon: double); reintroduce; overload;
     procedure WriteValue(AStream: TMemoryStream); override;
     function SubLength: Cardinal; override;
     function GetName: string;
@@ -910,9 +907,25 @@ type
     function GetComprLatLon: string;
     procedure SetLat(ALat: Double);
     procedure SetLon(ALon: Double);
-  public
     function GetLat: Double;
     function GetLon: Double;
+  public
+    constructor Create(ATripList: TBaseTripList;
+                       AModel: TTripModel;
+                       ATripOption:TTripOption;
+                       AName: WideString;
+                       ALat: double = 0;
+                       ALon: double = 0;
+                       APointType: byte = $03); reintroduce; overload;
+    constructor Create(ATripList: TBaseTripList;
+                       AModel: TTripModel;
+                       ATripOption:TTripOption;
+                       ALocation: TLocation); reintroduce; overload;
+    constructor Create(ATripList: TBaseTripList;
+                       AModel: TTripModel;
+                       ATripOption:TTripOption;
+                       GPXSubClass, RoadClass: string;
+                       Lat, Lon: double); reintroduce; overload;
     function IsTurn: boolean;
     property DisplayName: string read GetName;
     property DisplayLength: integer read GetDisplayLength;
@@ -994,7 +1007,7 @@ type
     function GetTransportModeOffset: integer;
     function GetFloatOffset: integer;
   public
-    constructor Create(ATripList: TTripList;
+    constructor Create(ATripList: TBaseTripList;
                        AHandleId: Cardinal;
                        AModel: TTripModel = TTripModel.Unknown;
                        ForceRecalc: boolean = true); reintroduce;
@@ -1041,10 +1054,10 @@ type
     function ModelFromUnknown3Size(AModel: TTripModel; AnUdbHandle: TmUdbDataHndl; AStream: TStream): TTripModel;
     procedure WriteValue(AStream: TMemoryStream); override;
     procedure EndWrite(AStream: TMemoryStream); override;
-    procedure InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
-    procedure InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject); override;
+    procedure InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream); override;
+    procedure InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject); override;
   public
-    constructor Create(ATripList: TTripList); reintroduce;
+    constructor Create(ATripList: TBaseTripList); reintroduce;
     destructor Destroy; override;
     procedure AddUdbHandle(AnUdbHandle: TmUdbDataHndl);
     procedure CountAndResetUdbs(var RoutePointCount, UdbHandleCount: integer);
@@ -1054,15 +1067,11 @@ type
   end;
 
 {*** Trip List ***}
-  TTripList = class(TObject)
+  TTripList = class(TBaseTripList)
   private
     FHeader: THeader;
     FItemList: TItemList;
     FRouteCnt: Cardinal;
-    FTripModel: TTripModel;
-    FModelDescription: string;
-    FTripFileVersion: TTripVersion;
-    FTripInfoList: TTripInfoList;
     procedure ResetCalculation;
     procedure Calculate(AStream: TMemoryStream);
     function FirstUdbDataHndle: TmUdbDataHndl;
@@ -1074,11 +1083,8 @@ type
     function GetAvoidancesChangedTimeAtSave: cardinal;
     function GetVehicleHash: cardinal;
     function GetTripModelFromUDB: TTripModel;
-    function GetTripModel: TTripModel;
-    procedure SetTripModel(ATripModel: TTripModel);
     function GetCalculationModel(AModel: TTripModel): TTripModel;
     procedure SetTripFileVersionFromTrip(AStream: TStream);
-    procedure SetTripFileVersion(ATripFileVersion: TTripVersion);
     function InitAllLinks: TBaseItem;
     function InitAllRoutes: TBaseItem;
     procedure SetPreserveTrackToRoute(const RtePts: TObject);
@@ -1094,7 +1100,7 @@ type
     function CreateItemFromStream(AKeyName: ShortString;
                                   AValueLen: Cardinal;
                                   ADataType: byte;
-                                  AStream: TStream): TBaseItem;
+                                  AStream: TStream): TBaseItem; override;
     procedure AddLocation_XT(const Locations: TmLocations;
                              const Location2Add: TLocation2Add);
     procedure AddLocation_XT2(const Locations: TmLocations;
@@ -1104,9 +1110,9 @@ type
     procedure AddLocation_Tread2(const Locations: TmLocations;
                                  const Location2Add: TLocation2Add);
     procedure AddLocation_Zumo396_346(const Locations: TmLocations;
-                                  const Location2Add: TLocation2Add);
+                                      const Location2Add: TLocation2Add);
     procedure AddLocation_Zumo595_395_345(const Locations: TmLocations;
-                                  const Location2Add: TLocation2Add);
+                                          const Location2Add: TLocation2Add);
     procedure AddLocation_Zumo590(const Locations: TmLocations;
                                   const Location2Add: TLocation2Add);
     procedure AddLocation_Drive51(const Locations: TmLocations;
@@ -1151,7 +1157,7 @@ type
     procedure Recalculate;
     function FindTurnArounds: integer;
     function GetValue(AKey: ShortString): string;
-    function GetItem(AKey: ShortString): TBaseItem;
+    function GetItem(AKey: ShortString): TBaseItem; override;
     procedure SetItem(AKey: ShortString; ABaseItem: TBaseItem);
     function GetRoutePointCount: integer;
     function GetRoutePoint(RoutePointId: integer): Tlocation;
@@ -1185,194 +1191,34 @@ type
     property VehicleProfileName: string read GetVehicleProfileName;
     property AvoidancesChangedTimeAtSave: cardinal read GetAvoidancesChangedTimeAtSave;
     property VehicleHash: cardinal read GetVehicleHash;
-    property TripModel: TTripModel read GetTripModel write SetTripModel;
-    property ModelDescription: string read FModelDescription;
-    property TripFileVersion: TTripVersion read FTripFileVersion write SetTripFileVersion;
     property RouteCnt: Cardinal read FRouteCnt write FRouteCnt;
   end;
 
 implementation
 
 uses
-  System.Math, System.DateUtils, System.StrUtils, System.TypInfo, System.UITypes,
+  System.Math, System.DateUtils, System.StrUtils, System.Types, System.UITypes,
+{$IFDEF FRAMEWORK_VCL}
   Vcl.Dialogs,
+{$ELSE}
+  System.RTLConsts,
+  Fmx.Dialogs,
+{$ENDIF}
+  Xml.VerySimple,
 {$IFDEF OSMMAP}
   UnitOSMMap,
 {$ENDIF}
   UnitStringUtils, UnitProcessOptions;
 
-var
-  FloatFormatSettings: TFormatSettings; // for FormatFloat -see Initialization
-
-procedure WriteSwap(AStream: TMemoryStream; I: smallint);
-var
-  Tmp: smallint;
-begin
-  Tmp := Swap(I);
-  AStream.Write(Tmp, SizeOf(Tmp));
-end;
-
-procedure WriteSwap32(AStream: TMemoryStream; I: Cardinal); overload;
-var
-  Tmp: Cardinal;
-begin
-  Tmp := Swap32(I);
-  AStream.Write(Tmp, SizeOf(Tmp));
-end;
-
-procedure WriteSwap32(AStream: TMemoryStream; I: Single); overload;
-var
-  Tmp: Single;
-begin
-  Tmp := Swap32(I);
-  AStream.Write(Tmp, SizeOf(Tmp));
-end;
-
-function CoordAsDec(CoordInt: integer): double; overload;
-begin
-  result := SimpleRoundTo(CoordInt / 4294967296 * 360, -10);
-end;
-
-function CoordAsDec(const ACoord: string): double; overload;
-begin
-  if not TryStrToFloat(ACoord, result, FloatFormatSettings) then
-    result := 0;
-end;
-
-function CoordAsInt(CoordDec: double): integer;
-begin
-  result := Round(SimpleRoundTo(CoordDec, -10) * 4294967296 / 360);
-end;
-
-function FormatMapCoords(Lat, Lon: double): string;
-begin
-  result := Format(Format('%s, %s', [Trip_Coord_Decimals, Trip_Coord_Decimals]),
-                  [Lat, Lon], FloatFormatSettings);
-end;
-
-// For some reason the degree character ° is stored on the Zumo as 0xe0b0 and not just 0xb0
-// For converting to and from Unicode these 2 functions are used.
-function FromPrivate(const AnUCS4String: UCS4String): UCS4String;
-var
-  Index: integer;
-begin
-  result := Copy(AnUCS4String);
-  for Index := Low(result) to High(result) do
-  begin
-    case result[Index] of
-      $0000e0b0:
-        result[Index] := $000000b0;
-    end;
-  end;
-end;
-
-procedure ToPrivate(var AnUCS4String: UCS4String);
-var
-  Index: integer;
-begin
-  for Index := Low(AnUCS4String) to High(AnUCS4String) do
-  begin
-    case AnUCS4String[Index] of
-      $000000b0:
-        AnUCS4String[Index] := $0000e0b0;
-    end;
-  end;
-end;
-
-procedure WideStringToUCS4Array(AWideString: WideString; var AnUCS4Array: array of UCS4Char);
-var
-  AUCS4String: UCS4String;
-  MaxLen: Cardinal;
-begin
-  AUCS4String := WideStringToUCS4String(AWideString);
-  MaxLen := Min(Length(AWideString), High(AnUCS4Array));
-  Move(AUCS4String[0], AnUCS4Array[0], MaxLen * SizeOf(UCS4Char));
-end;
-
-function UCS4ByteArrayToString(AnUCS4ByteArray: TBytes): string;
-var
-  Len: integer;
-  AUCS4String: UCS4String;
-begin
-  Len := Length(AnUCS4ByteArray);
-  SetLength(AUCS4String, (Len div SizeOf(UCS4Char)) +1);
-  Move(AnUCS4ByteArray[0], AUCS4String[0], Len);
-  result := UCS4StringToUnicodeString(AUCS4String);
-  SetLength(result, StrLen(PChar(result)));  // Drop trailing zeroes
-end;
-
-procedure WideStringToWideArray(AWideString: WideString; AWideArray: TBytes);
-var
-  MaxLen: Cardinal;
-begin
-  MaxLen := Min(Length(AWideString) * SizeOf(WideChar), High(AWideArray) +1);
-  Move(AWideString[1], AWideArray[0], MaxLen);
-end;
-
-procedure GenShapeBitmap(const NumShapes: integer; OBuf: PByte);
-var
-  Index: integer;
-  OrByte: byte;
-begin
-  OrByte := 2;
-  OBuf^ := 0;
-  for Index := 1 to NumShapes do
-  begin
-    OBuf^ := OBuf^ or OrByte;
-
-    if (OrByte <> 128) then
-      OrByte := OrByte shl 1
-    else
-    begin
-      OrByte := 1;
-      Inc(OBuf);
-    end;
-  end;
-end;
-
-function ReadKeyVAlues(AStream: TStream;
-                       var Initiator: AnsiChar;
-                       var KeyLen: Cardinal;
-                       var KeyName: ShortString;
-                       var ValueLen: Cardinal;
-                       var DataType: Byte): integer;
-begin
-  result := AStream.Read(Initiator, SizeOf(Initiator));
-  if (result = 0) or
-     (Initiator <> biInitiator) then
-    exit(0);
-
-  result := AStream.Read(KeyLen, SizeOf(KeyLen));
-  if (result = 0) then
-    exit(0);
-  KeyLen := Swap32(KeyLen);
-
-  result := AStream.Read(KeyName[1], Keylen);
-  if (result = 0) then
-    exit(0);
-  KeyName[0] := AnsiChar(result);
-
-  result := AStream.Read(ValueLen, SizeOf(ValueLen));
-  if (result = 0) then
-    exit(0);
-  ValueLen := Swap32(ValueLen);
-
-  result := AStream.Read(DataType, SizeOf(DataType));
-end;
-
-function GetClassFromKeyName(const AKeyName: ShortString): TPersistentClass;
-begin
-  result := GetClass(Format('T%s', [AKeyName]));
-end;
-
 {*** Baseitem ***}
-constructor TBaseItem.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+
+constructor TBaseItem.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create;
   Init(ATripList);
 end;
 
-procedure TBaseItem.Init(ATripList: TTripList);
+procedure TBaseItem.Init(ATripList: TBaseTripList);
 begin
   FTripList := ATripList;
   FInitiator := biInitiator;
@@ -1381,7 +1227,7 @@ begin
   FEndPos := 0;
 end;
 
-procedure TBaseItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TBaseItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   Init(ATripList);
 end;
@@ -1401,13 +1247,6 @@ begin
   if not FCalculated then
     Write(AStream);
   FCalculated := true;
-{$IFDEF DEBUG_POS}
-  if (self is TBaseDataItem) then
-  begin
-    AllocConsole;
-    Writeln(TBaseDataItem(self).Name, ' ', FStartPos, '=', SubLength);
-  end;
-{$ENDIF}
 end;
 
 function TBaseItem.SubLength: Cardinal;
@@ -1440,14 +1279,44 @@ begin
   result := ShortString(Copy(ClassName, 2));
 end;
 
+{*** BaseTripList ***}
+constructor TBaseTripList.Create;
+begin
+  FTripInfoList := TTripInfoList.Create([doOwnsValues]);
+  TripModel := TTripModel.Unknown;
+end;
+
+destructor TBaseTripList.Destroy;
+begin
+  FTripInfoList.Free;
+  inherited Destroy;
+end;
+
+procedure TBaseTripList.SetTripModel(ATripModel: TTripModel);
+begin
+  FTripModel := ATripModel;
+  FModelDescription := TTripFuncs.TripModelDescription(FTripModel);
+  TripFileVersion := TripVersion[FTripModel];
+end;
+
+function TBaseTripList.GetTripModel: TTripModel;
+begin
+  result := FTripModel;
+end;
+
+procedure TBaseTripList.SetTripFileVersion(ATripFileVersion: TTripVersion);
+begin
+  FTripFileVersion := ATripFileVersion;
+end;
+
 {*** BaseDataItem ***}
-constructor TBaseDataItem.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TBaseDataItem.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList);
   Init(AName, ALenValue, ADataType);
 end;
 
-procedure TBaseDataItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TBaseDataItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   Init(AName, ALenValue, ADataType);
@@ -1461,7 +1330,7 @@ begin
   FDataType := ADataType;
 end;
 
-procedure TBaseDataItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TBaseDataItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited Init(ATripList);
 end;
@@ -1485,9 +1354,9 @@ procedure TBaseDataItem.BeginWrite(AStream: TMemoryStream);
 begin
   inherited BeginWrite(AStream);
   AStream.Write(FInitiator, SizeOf(FInitiator));
-  WriteSwap32(AStream, FLenName);
+  TTripFuncs.WriteSwap32(AStream, FLenName);
   AStream.Write(FName[1], FLenName);
-  WriteSwap32(AStream, ValueLength + SizeOf(FInitiator));
+  TTripFuncs.WriteSwap32(AStream, ValueLength + SizeOf(FInitiator));
   AStream.Write(FDataType, SizeOf(FDataType));
 end;
 
@@ -1503,7 +1372,7 @@ end;
 
 procedure TBaseDataItem.SetValue(NewValue: string);
 begin
-  // Does nothing. Abstract
+  // Does nothing. Abstract like.
 end;
 
 function TBaseDataItem.GetLenValue: Cardinal;
@@ -1527,7 +1396,7 @@ begin
 end;
 
 {*** Byte ***}
-constructor TByteItem.Create(ATripList: TTripList; AName: ShortString; AValue: byte = 0);
+constructor TByteItem.Create(ATripList: TBaseTripList; AName: ShortString; AValue: byte = 0);
 begin
   inherited Create(ATripList, AName, SizeOf(FValue), dtByte);
   FValue := AValue;
@@ -1538,13 +1407,13 @@ begin
   inherited Destroy;
 end;
 
-procedure TByteItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TByteItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   AStream.Read(FValue, SizeOf(FValue));
 end;
 
-procedure TByteItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TByteItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtByte;
@@ -1583,20 +1452,20 @@ begin
 end;
 
 {*** Cardinal ***}
-constructor TCardinalItem.Create(ATripList: TTripList; AName: ShortString; AValue: Cardinal);
+constructor TCardinalItem.Create(ATripList: TBaseTripList; AName: ShortString; AValue: Cardinal);
 begin
   inherited Create(ATripList, AName, SizeOf(FValue), dtCardinal);
   FValue := AValue;
 end;
 
-procedure TCardinalItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TCardinalItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   AStream.Read(FValue, SizeOf(FValue));
   FValue := Swap32(FValue);
 end;
 
-procedure TCardinalItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TCardinalItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtCardinal;
@@ -1611,7 +1480,7 @@ end;
 
 procedure TCardinalItem.WriteValue(AStream: TMemoryStream);
 begin
-  WriteSwap32(AStream, FValue);
+  TTripFuncs.WriteSwap32(AStream, FValue);
 end;
 
 function TCardinalItem.GetValue: string;
@@ -1633,20 +1502,20 @@ begin
 end;
 
 {*** Single ***}
-constructor TSingleItem.Create(ATripList: TTripList; AName: ShortString; AValue: Single);
+constructor TSingleItem.Create(ATripList: TBaseTripList; AName: ShortString; AValue: Single);
 begin
   inherited Create(ATripList, AName, SizeOf(FValue), dtSingle);
   FValue := AValue;
 end;
 
-procedure TSingleItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TSingleItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   AStream.Read(FValue, SizeOf(FValue));
   FValue := Swap32(FValue);
 end;
 
-procedure TSingleItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TSingleItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtSingle;
@@ -1661,7 +1530,7 @@ end;
 
 procedure TSingleItem.WriteValue(AStream: TMemoryStream);
 begin
-  WriteSwap32(AStream, FValue);
+  TTripFuncs.WriteSwap32(AStream, FValue);
 end;
 
 function TSingleItem.GetValue: string;
@@ -1683,19 +1552,19 @@ begin
 end;
 
 {*** Boolean ***}
-constructor TBooleanItem.Create(ATripList: TTripList; AName: ShortString; AValue: boolean);
+constructor TBooleanItem.Create(ATripList: TBaseTripList; AName: ShortString; AValue: boolean);
 begin
   inherited Create(ATripList, AName, SizeOf(FValue), dtBoolean);
   FValue := AValue;
 end;
 
-procedure TBooleanItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TBooleanItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   AStream.Read(FValue, SizeOf(FValue));
 end;
 
-procedure TBooleanItem.InitFromObject(ATripList: TTripList;ATrip2AddObject: TTrip2AddObject);
+procedure TBooleanItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtBoolean;
@@ -1741,7 +1610,7 @@ begin
 end;
 
 {*** Version ***}
-constructor TmVersionNumber.Create(ATripList: TTripList; ATripVersion: TTripVersion);
+constructor TmVersionNumber.Create(ATripList: TBaseTripList; ATripVersion: TTripVersion);
 begin
   case ATripVersion.Size of
     1:
@@ -1759,7 +1628,7 @@ begin
   end;
 end;
 
-procedure TmVersionNumber.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmVersionNumber.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   AStream.Read(FValue.Size, SizeOf(FValue.Size));
@@ -1769,7 +1638,7 @@ begin
     AStream.Read(FValue.VersionC, SizeOf(FValue.VersionC));
 end;
 
-procedure TmVersionNumber.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmVersionNumber.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtVersion;
@@ -1816,7 +1685,7 @@ begin
   ScnSize := Swap32(ScnSize);
 end;
 
-constructor TmScPosn.Create(ATripList: TTripList; ALat, ALon: double; ASize: Cardinal);
+constructor TmScPosn.Create(ATripList: TBaseTripList; ALat, ALon: double; ASize: Cardinal);
 begin
   case ASize of
     PosnSmall:
@@ -1825,8 +1694,8 @@ begin
                          SizeOf(FValue.ScnSize) + Sizeof(FValue.Lat_8) + SizeOf(FValue.Lon_8),
                          dtPosn);
         FValue.ScnSize := Sizeof(FValue.Lat_8) + SizeOf(FValue.Lon_8);
-        FValue.Lat_8 := (CoordAsInt(ALat));
-        FValue.Lon_8 := (CoordAsInt(ALon));
+        FValue.Lat_8 := (TTripFuncs.CoordAsInt(ALat));
+        FValue.Lon_8 := (TTripFuncs.CoordAsInt(ALon));
       end;
     PosnLarge:
       begin
@@ -1834,8 +1703,8 @@ begin
         FValue.ScnSize := SizeOf(FValue.Unknown1_16) + Sizeof(FValue.Lat_16) + SizeOf(FValue.Lon_16);
         FValue.Unknown1_16[0] := $00000000;
         FValue.Unknown1_16[1] := $00000000;
-        FValue.Lat_16 := (CoordAsInt(ALat));
-        FValue.Lon_16 := (CoordAsInt(ALon));
+        FValue.Lat_16 := (TTripFuncs.CoordAsInt(ALat));
+        FValue.Lon_16 := (TTripFuncs.CoordAsInt(ALon));
       end;
     else
     begin
@@ -1844,13 +1713,13 @@ begin
                        dtPosn);
       FValue.ScnSize      := SizeOf(FValue.Unknown1) + Sizeof(FValue.Lat) + SizeOf(FValue.Lon);
       FValue.Unknown1     := $00000000;
-      FValue.Lat          := (CoordAsInt(ALat));
-      FValue.Lon          := (CoordAsInt(ALon));
+      FValue.Lat          := (TTripFuncs.CoordAsInt(ALat));
+      FValue.Lon          := (TTripFuncs.CoordAsInt(ALon));
     end;
   end;
 end;
 
-procedure TmScPosn.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmScPosn.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
 
@@ -1878,7 +1747,7 @@ begin
   end;
 end;
 
-procedure TmScPosn.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmScPosn.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtPosn;
@@ -1888,8 +1757,8 @@ begin
       begin
         FValue.ScnSize    := Sizeof(FValue.Lat_8) + SizeOf(FValue.Lon_8);
         FLenValue         :=  SizeOf(FValue.ScnSize) + FValue.ScnSize;
-        FValue.Lat_8      := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
-        FValue.Lon_8      := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
+        FValue.Lat_8      := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
+        FValue.Lon_8      := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
       end;
     PosnLarge:
       begin
@@ -1897,16 +1766,16 @@ begin
         FLenValue         :=  SizeOf(FValue.ScnSize) + FValue.ScnSize;
         FValue.Unknown1_16[0] := $00000000;
         FValue.Unknown1_16[1] := $00000000;
-        FValue.Lat_16     := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
-        FValue.Lon_16     := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
+        FValue.Lat_16     := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
+        FValue.Lon_16     := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
       end;
     else
     begin
       FValue.ScnSize      := SizeOf(FValue.Unknown1) + Sizeof(FValue.Lat) + SizeOf(FValue.Lon);
       FLenValue           :=  SizeOf(FValue.ScnSize) + FValue.ScnSize;
       FValue.Unknown1     := $00000000;
-      FValue.Lat          := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
-      FValue.Lon          := (CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
+      FValue.Lat          := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lat));
+      FValue.Lon          := (TTripFuncs.CoordAsInt(ATrip2AddObject.ALocation2Add.Lon));
     end;
   end;
 end;
@@ -2002,11 +1871,11 @@ function TmScPosn.GetLat: double;
 begin
   case FValue.ScnSize of
     PosnSmall:
-      result := CoordAsDec(FValue.Lat_8);
+      result := TTripFuncs.CoordAsDec(FValue.Lat_8);
     PosnLarge:
-      result := CoordAsDec(FValue.Lat_16);
+      result := TTripFuncs.CoordAsDec(FValue.Lat_16);
     else
-      result := CoordAsDec(FValue.Lat);
+      result := TTripFuncs.CoordAsDec(FValue.Lat);
   end;
 end;
 
@@ -2014,11 +1883,11 @@ function TmScPosn.GetLon: double;
 begin
   case FValue.ScnSize of
     PosnSmall:
-      result := CoordAsDec(FValue.Lon_8);
+      result := TTripFuncs.CoordAsDec(FValue.Lon_8);
     PosnLarge:
-      result := CoordAsDec(FValue.Lon_16);
+      result := TTripFuncs.CoordAsDec(FValue.Lon_16);
     else
-      result := CoordAsDec(FValue.Lon);
+      result := TTripFuncs.CoordAsDec(FValue.Lon);
   end;
 end;
 
@@ -2026,11 +1895,11 @@ function TmScPosn.GetMapCoords: string;
 begin
   case FValue.ScnSize of
     PosnSmall:
-      result := FormatMapCoords(CoordAsDec(FValue.Lat_8), CoordAsDec(FValue.Lon_8));
+      result := TTripFuncs.FormatMapCoords(TTripFuncs.CoordAsDec(FValue.Lat_8), TTripFuncs.CoordAsDec(FValue.Lon_8));
     PosnLarge:
-      result := FormatMapCoords(CoordAsDec(FValue.Lat_16), CoordAsDec(FValue.Lon_16));
+      result := TTripFuncs.FormatMapCoords(TTripFuncs.CoordAsDec(FValue.Lat_16), TTripFuncs.CoordAsDec(FValue.Lon_16));
     else
-      result := FormatMapCoords(CoordAsDec(FValue.Lat), CoordAsDec(FValue.Lon));
+      result := TTripFuncs.FormatMapCoords(TTripFuncs.CoordAsDec(FValue.Lat), TTripFuncs.CoordAsDec(FValue.Lon));
   end;
 end;
 
@@ -2045,18 +1914,18 @@ begin
   case result.ScnSize of
     PosnSmall:
       begin
-        result.Lat_8 := CoordAsInt(CoordAsDec(Lat));
-        result.Lon_8 := CoordAsInt(CoordAsDec(Lon));
+        result.Lat_8 := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lat));
+        result.Lon_8 := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lon));
       end;
     PosnLarge:
       begin
-        result.Lat_16 := CoordAsInt(CoordAsDec(Lat));
-        result.Lon_16 := CoordAsInt(CoordAsDec(Lon));
+        result.Lat_16 := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lat));
+        result.Lon_16 := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lon));
       end;
     else
     begin
-      result.Lat := CoordAsInt(CoordAsDec(Lat));
-      result.Lon := CoordAsInt(CoordAsDec(Lon));
+      result.Lat := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lat));
+      result.Lon := TTripFuncs.CoordAsInt(TTripFuncs.CoordAsDec(Lon));
     end;
   end;
 end;
@@ -2108,7 +1977,7 @@ begin
   end;
 end;
 
-constructor TStringItem.Create(ATripList: TTripList; AName: ShortString; AValue: string);
+constructor TStringItem.Create(ATripList: TBaseTripList; AName: ShortString; AValue: string);
 begin
   // Create with length of the string, not the actual rawbytes length.
   // Will be calculated correctly once we know if UCS4, or WideChar
@@ -2118,7 +1987,7 @@ begin
   SetLength(FRawBytes, 0);
 end;
 
-procedure TStringItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TStringItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
 
@@ -2130,7 +1999,7 @@ begin
   FRawBytesValid := true;
 end;
 
-procedure TStringItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TStringItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtString;
@@ -2148,7 +2017,7 @@ procedure TStringItem.WriteValue(AStream: TMemoryStream);
 begin
   ToRawBytes;
 
-  WriteSwap(AStream, FByteSize);
+  TTripFuncs.WriteSwap(AStream, FByteSize);
   AStream.Write(FRawBytes[0], FByteSize);  // Write exactly bytesize.
 end;
 
@@ -2158,7 +2027,7 @@ begin
     exit(FValue);  // GetValue called, but FValue not yet converted to Internal
 
   if (TripList.TripFileVersion.IsUcs4) then
-    result := UCS4StringToUnicodeString(FromPrivate(AsUCS4))
+    result := UCS4StringToUnicodeString(TTripFuncs.FromPrivate(AsUCS4))
   else
     result := PWideChar(FRawBytes);
 end;
@@ -2176,7 +2045,7 @@ begin
 end;
 
 {*** Specialized classes ***}
-constructor TUnixDate.Create(ATripList: TTripList; AName: ShortString; AValue: TDateTime = 0);
+constructor TUnixDate.Create(ATripList: TBaseTripList; AName: ShortString; AValue: TDateTime = 0);
 begin
   inherited Create(ATripList, AName, TUnixDateConv.DateTimeAsCardinal(AValue));
 end;
@@ -2204,14 +2073,14 @@ end;
 {*** Raw Data used for unknown
 We just keep the data in TBytes
 ***}
-procedure TRawDataItem.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TRawDataItem.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   SetLength(FBytes, FLenValue);
   AStream.ReadBuffer(FBytes, FLenValue);
 end;
 
-procedure TRawDataItem.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TRawDataItem.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtRaw;
@@ -2238,81 +2107,81 @@ begin
 end;
 
 {*** General trip info classes ***}
-constructor TmPreserveTrackToRoute.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmPreserveTrackToRoute.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmParentTripId.Create(ATripList: TTripList; AValue: Cardinal = 0);
+constructor TmParentTripId.Create(ATripList: TBaseTripList; AValue: Cardinal = 0);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmDayNumber.Create(ATripList: TTripList; AValue: byte = $ff);
+constructor TmDayNumber.Create(ATripList: TBaseTripList; AValue: byte = $ff);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmDayNumber.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmDayNumber.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsByte := $ff;
 end;
 
-constructor TmTripDate.Create(ATripList: TTripList; AValue: integer = -1);
+constructor TmTripDate.Create(ATripList: TBaseTripList; AValue: integer = -1);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmIsDisplayable.Create(ATripList: TTripList; AValue: boolean = true);
+constructor TmIsDisplayable.Create(ATripList: TBaseTripList; AValue: boolean = true);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmIsDisplayable.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmIsDisplayable.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsBoolean := true;
 end;
 
-constructor TmAvoidancesChanged.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmAvoidancesChanged.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmIsRoundTrip.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmIsRoundTrip.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmParentTripName.Create(ATripList: TTripList; AValue: string);
+constructor TmParentTripName.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmParentTripName.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmParentTripName.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := ATrip2AddObject.ATrip2Add.TripName;
 end;
 
-constructor TmIsDeviceRoute.Create(ATripList: TTripList; AValue: boolean = true);
+constructor TmIsDeviceRoute.Create(ATripList: TBaseTripList; AValue: boolean = true);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmIsDeviceRoute.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmIsDeviceRoute.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsBoolean := true;
 end;
 
-constructor TmExploreUuid.Create(ATripList: TTripList; AValue: string);
+constructor TmExploreUuid.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmExploreUuid.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmExploreUuid.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 var
   Uuid: TGuid;
 begin
@@ -2321,83 +2190,83 @@ begin
   AsString := ReplaceAll(LowerCase(GuidToString(Uuid)), ['{','}'], ['',''], [rfReplaceAll]);
 end;
 
-constructor TmVehicleProfileTruckType.Create(ATripList: TTripList; AValue: byte);
+constructor TmVehicleProfileTruckType.Create(ATripList: TBaseTripList; AValue: byte);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmVehicleProfileTruckType.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmVehicleProfileTruckType.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsByte := TProcessOptions(ATrip2AddObject.AProcessOptions).VehicleProfileTruckType;
 end;
 
-constructor TmVehicleProfileGuid.Create(ATripList: TTripList;AValue: string);
+constructor TmVehicleProfileGuid.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmVehicleProfileGuid.InitFromObject(ATripList: TTripList;ATrip2AddObject: TTrip2AddObject);
+procedure TmVehicleProfileGuid.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := TProcessOptions(ATrip2AddObject.AProcessOptions).VehicleProfileGuid;
 end;
 
-constructor TmVehicleProfileName.Create(ATripList: TTripList; AValue: string);
+constructor TmVehicleProfileName.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmVehicleProfileName.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmVehicleProfileName.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := TProcessOptions(ATrip2AddObject.AProcessOptions).VehicleProfileName;
 end;
 
-constructor TmVehicleProfileHash.Create(ATripList: TTripList; AValue: Cardinal);
+constructor TmVehicleProfileHash.Create(ATripList: TBaseTripList; AValue: Cardinal);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmVehicleProfileHash.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmVehicleProfileHash.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := TProcessOptions(ATrip2AddObject.AProcessOptions).VehicleProfileHash;
 end;
 
-constructor TmVehicleId.Create(ATripList: TTripList; AValue: Cardinal);
+constructor TmVehicleId.Create(ATripList: TBaseTripList; AValue: Cardinal);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmVehicleId.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmVehicleId.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := TProcessOptions(ATrip2AddObject.AProcessOptions).VehicleId;
 end;
 
-constructor TmAvoidancesChangedTimeAtSave.Create(ATripList: TTripList; AValue: cardinal);
+constructor TmAvoidancesChangedTimeAtSave.Create(ATripList: TBaseTripList; AValue: cardinal);
 begin
   inherited Create(ATripList, GetKey, TUnixDateConv.CardinalAsDateTime(AValue));
 end;
 
-procedure TmAvoidancesChangedTimeAtSave.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmAvoidancesChangedTimeAtSave.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := TProcessOptions(ATrip2AddObject.AProcessOptions).AvoidancesChangedTimeAtSave;
 end;
 
-constructor TmOptimized.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmOptimized.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmShowLastStopAsShapingPoint.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmShowLastStopAsShapingPoint.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmTotalTripTime.Create(ATripList: TTripList; AValue: Cardinal = 0);
+constructor TmTotalTripTime.Create(ATripList: TBaseTripList; AValue: Cardinal = 0);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
@@ -2407,7 +2276,7 @@ begin
   result := TripTimeAsHrMin(FValue);
 end;
 
-constructor TmImported.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmImported.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
@@ -2418,7 +2287,7 @@ begin
   Length := Swap32(Length);
 end;
 
-constructor TmRoutePreference.Create(ATripList: TTripList; ADataType: byte; AValue: TRoutePreference = rmFasterTime);
+constructor TmRoutePreference.Create(ATripList: TBaseTripList; ADataType: byte; AValue: TRoutePreference = rmFasterTime);
 begin
   inherited Create(ATripList, GetKey, Ord(AValue));
 
@@ -2433,7 +2302,7 @@ begin
   end;
 end;
 
-procedure TmRoutePreference.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmRoutePreference.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
 
@@ -2449,26 +2318,11 @@ begin
   end;
 end;
 
-procedure TmRoutePreference.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmRoutePreference.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := RoutePrefType[TripList.TripModel];
-  AsByte := Ord(TmRoutePreference.RoutePreference(ATrip2AddObject.ATrip2Add.CalculationMode, TripList.TripModel));
-end;
-
-class function TmRoutePreference.RoutePreference(AValue: string; AModel: TTripmodel): TRoutePreference;
-begin
-  result := Desc2RoutePref(AValue, AModel);
-end;
-
-class function TmRoutePreference.AdvLevel(AValue: string): TAdvlevel;
-var
-  AdvLevel: integer;
-begin
-  if not (IdentToInt(AValue, AdvLevel, AdvLevelMap)) then
-    result := TAdvlevel.advNA
-  else
-    result := TAdvlevel(AdvLevel);
+  AsByte := Ord(TRoutePrefFuncs.RoutePreference(ATrip2AddObject.ATrip2Add.CalculationMode, TripList.TripModel));
 end;
 
 procedure TmRoutePreference.WriteValue(AStream: TMemoryStream);
@@ -2487,7 +2341,7 @@ end;
 
 function TmRoutePreference.GetValue: string;
 begin
-  result := RoutePref2Desc(TRoutePreference(FValue), TripList.TripModel);
+  result := TTripFuncs.RoutePref2Desc(TRoutePreference(FValue), TripList.TripModel);
 end;
 
 procedure TmRoutePreference.SetByte(AByte: byte);
@@ -2504,59 +2358,32 @@ end;
 
 procedure TmRoutePreference.SetValue(AValue: string);
 begin
-  AsByte := Ord(TmRoutePreference.RoutePreference(AValue, TripList.TripModel));
-end;
-
-class function TmRoutePreference.ModelEditMode(AModel: TTripmodel): TItemEditMode;
-begin
-  if (HasAllLinks[AModel]) then // Nuvi 2595
-    result := TItemEditMode.emNone
-  else
-    result := TItemEditMode.emPickList;
+  AsByte := Ord(TRoutePrefFuncs.RoutePreference(AValue, TripList.TripModel));
 end;
 
 function TmRoutePreference.GetItemEditMode: TItemEditMode;
 begin
   result := TItemEditMode.emNone;
   if (Assigned(TripList)) then
-    result := TmRoutePreference.ModelEditMode(TripList.TripModel);
-end;
-
-class function TmRoutePreference.ModelPickList(AModel: TTripmodel): string;
-var
-  ACalcMode: TCalcMode;
-begin
-  result := '';
-  for ACalcMode in CalcModesSuppported[AModel] do
-    result := result + RoutePrefRecs[ACalcMode].Desc + #10;
+    result := TRoutePrefFuncs.ModelEditMode(TripList.TripModel);
 end;
 
 function TmRoutePreference.GetPickList: string;
 begin
   result := '';
   if (Assigned(TripList)) then
-    result := TmRoutePreference.ModelPickList(Triplist.TripModel);
+    result := TRoutePrefFuncs.ModelPickList(Triplist.TripModel);
 end;
 
-constructor TmTransportationMode.Create(ATripList: TTripList; AValue: TTransportMode = tmMotorcycling);
+constructor TmTransportationMode.Create(ATripList: TBaseTripList; AValue: TTransportMode = tmMotorcycling);
 begin
   inherited Create(ATripList, GetKey, Ord(AValue));
 end;
 
-procedure TmTransportationMode.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmTransportationMode.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
-  AsByte := Ord(TmTransportationMode.TransPortMethod(ATrip2AddObject.ATrip2Add.TransportMode));
-end;
-
-class function TmTransportationMode.TransPortMethod(AValue: string): TTransportMode;
-var
-  TransPortMethod: integer;
-begin
-  if not (IdentToInt(AValue, TransPortMethod, TransportModeMap)) then
-    result := TTransportMode.tmMotorcycling
-  else
-    result := TTransportMode(TransPortMethod);
+  AsByte := Ord(TTransportModeFuncs.TransPortMethod(ATrip2AddObject.ATrip2Add.TransportMode));
 end;
 
 function TmTransportationMode.GetValue: string;
@@ -2567,16 +2394,7 @@ end;
 
 procedure TmTransportationMode.SetValue(AValue: string);
 begin
-  AsByte := Ord(TmTransportationMode.TransPortMethod(AValue));
-end;
-
-class function TmTransportationMode.ModelEditMode(AModel: TTripmodel): TItemEditMode;
-begin
-  // EditMode not used for AllLinks (Nuvi 2595)
-  if (HasAllLinks[AModel]) then
-    result := TItemEditMode.emNone
-  else
-    result := TItemEditMode.emPickList;
+  AsByte := Ord(TTransportModeFuncs.TransPortMethod(AValue));
 end;
 
 function TmTransportationMode.GetItemEditMode: TItemEditMode;
@@ -2584,30 +2402,17 @@ begin
   result := TItemEditMode.emNone;
 
   if (Assigned(TripList)) then
-    result := TmTransportationMode.ModelEditMode(TripList.TripModel);
-end;
-
-class function TmTransportationMode.ModelPickList(AModel: TTripmodel): string;
-var
-  ATransportMode: TTransportMode;
-  ATransportIdent: string;
-begin
-  result := '';
-  for ATransportMode in TransportModesSuppported[AModel] do
-  begin
-    if (IntToIdent(Ord(ATransportMode), ATransportIdent, TransportModeMap)) then
-      result := result + ATransportIdent + #10;
-  end;
+    result := TTransportModeFuncs.ModelEditMode(TripList.TripModel);
 end;
 
 function TmTransportationMode.GetPickList: string;
 begin
   result := '';
   if (Assigned(TripList)) then
-    result := TmTransportationMode.ModelPickList(Triplist.TripModel);
+    result := TTransportModeFuncs.ModelPickList(Triplist.TripModel);
 end;
 
-constructor TmTotalTripDistance.Create(ATripList: TTripList; AValue: single = 0);
+constructor TmTotalTripDistance.Create(ATripList: TBaseTripList; AValue: single = 0);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
@@ -2618,28 +2423,28 @@ begin
   result := result + Format(' (%f Meters)', [FValue]);
 end;
 
-constructor TmFileName.Create(ATripList: TTripList; AValue: string);
+constructor TmFileName.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmFileName.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmFileName.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := Format(Trip_TripFileName, [ATrip2AddObject.ATrip2Add.TripName]);
 end;
 
-constructor TmPartOfSplitRoute.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmPartOfSplitRoute.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-constructor TmTripName.Create(ATripList: TTripList; AValue: string);
+constructor TmTripName.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmTripName.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmTripName.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := ATrip2AddObject.ATrip2Add.TripName;
@@ -2647,12 +2452,12 @@ end;
 
 {*** Location Info classes ***}
 { TmAttr }
-constructor TmAttr.Create(ATripList: TTripList; ARoutePoint: TRoutePoint);
+constructor TmAttr.Create(ATripList: TBaseTripList; ARoutePoint: TRoutePoint);
 begin
   inherited Create(ATripList, GetKey, Ord(ARoutePoint));
 end;
 
-procedure TmAttr.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmAttr.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := Ord(ATrip2AddObject.ALocation2Add.RoutePoint);
@@ -2699,48 +2504,48 @@ begin
 end;
 
 { TmIsDFSPoint }
-constructor TmIsDFSPoint.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmIsDFSPoint.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
 { TmDuration }
-constructor TmDuration.Create(ATripList: TTripList; AValue: integer = -1);
+constructor TmDuration.Create(ATripList: TBaseTripList; AValue: integer = -1);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmDuration.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmDuration.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := Cardinal(-1);
 end;
 
 { TmArrival }
-constructor TmArrival.Create(ATripList: TTripList; AValue: TDateTime = 0);
+constructor TmArrival.Create(ATripList: TBaseTripList; AValue: TDateTime = 0);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
 { TmAddress }
-constructor TmAddress.Create(ATripList: TTripList; AValue: string);
+constructor TmAddress.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
 { TmIsTravelapseDestination }
-constructor TmIsTravelapseDestination.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmIsTravelapseDestination.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
 { TmShapingRadius }
-constructor TmShapingRadius.Create(ATripList: TTripList; AValue: Cardinal = Trip_Dummy_Value);
+constructor TmShapingRadius.Create(ATripList: TBaseTripList; AValue: Cardinal = Trip_Dummy_Value);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmShapingRadius.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmShapingRadius.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsCardinal := Trip_Dummy_Value;
@@ -2759,13 +2564,13 @@ begin
 end;
 
 { TmShapingCenter }
-constructor TmShapingCenter.Create(ATripList: TTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+constructor TmShapingCenter.Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited Create(ATripList);
   InitFromStream(ATripList, GetKey, ALenValue, ADataType, AStream);
 end;
 
-procedure TmShapingCenter.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmShapingCenter.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 var
   TmpStream : TMemoryStream;
 begin
@@ -2794,39 +2599,39 @@ begin
   if (Length(FBytes) >= LonPos + SizeOf(ALon)) then
   begin
     FormatStr := Format('%s, %s', [Trip_Coord_Decimals, Trip_Coord_Decimals]);
-    CopyMemory(@ALat, @FBytes[LatPos], SizeOf(ALat));
-    CopyMemory(@ALon, @FBytes[LonPos], SizeOf(ALon));
+    Move(FBytes[LatPos], ALat, SizeOf(ALat));
+    Move(FBytes[LonPos], ALon, SizeOf(ALon));
     if (ALat <> Trip_Dummy_Value) and
        (ALon <> Trip_Dummy_Value) then
-      result := Format(FormatStr, [CoordAsDec(ALat), CoordAsDec(ALon)], FloatFormatSettings);
+      result := Format(FormatStr, [TTripFuncs.CoordAsDec(ALat), TTripFuncs.CoordAsDec(ALon)], FloatFormatSettings);
   end;
 end;
 
 { TmName }
-constructor TmName.Create(ATripList: TTripList; AValue: string);
+constructor TmName.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmName.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmName.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsString := ATrip2AddObject.ALocation2Add.Name;
 end;
 
 { TmPhoneNumber, only for Zumo3X0}
-constructor TmPhoneNumber.Create(ATripList: TTripList; AValue: string);
+constructor TmPhoneNumber.Create(ATripList: TBaseTripList; AValue: string);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
 { TmShaping, only for Zumo3X0}
-constructor TmShaping.Create(ATripList: TTripList; AValue: boolean = false);
+constructor TmShaping.Create(ATripList: TBaseTripList; AValue: boolean = false);
 begin
   inherited Create(ATripList, GetKey, AValue);
 end;
 
-procedure TmShaping.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmShaping.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   AsBoolean := (ATrip2AddObject.ALocation2Add.RoutePoint <> TRoutePoint.rpVia);
@@ -2851,7 +2656,7 @@ begin
   end;
 end;
 
-procedure TBaseRoutePreferences.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TBaseRoutePreferences.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtList;
@@ -2935,7 +2740,7 @@ begin
   result := TItemEditMode.emButton;
 end;
 
-constructor TmRoutePreferences.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmRoutePreferences.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
@@ -2963,7 +2768,7 @@ begin
   result := TRoutePreference(GetRoutePrefByte(ViaPt));
 end;
 
-constructor TmRoutePreferencesAdventurousMode.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmRoutePreferencesAdventurousMode.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
@@ -2986,49 +2791,49 @@ begin
   result := TAdvlevel(GetRoutePrefByte(ViaPt));
 end;
 
-constructor TmRoutePreferencesAdventurousHillsAndCurves.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmRoutePreferencesAdventurousHillsAndCurves.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmRoutePreferencesAdventurousPopularPaths.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmRoutePreferencesAdventurousPopularPaths.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmRoutePreferencesAdventurousScenicRoads.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmRoutePreferencesAdventurousScenicRoads.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
 {*** XT3 ***}
-procedure TBaseSerializedRoutePref.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TBaseSerializedRoutePref.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtList;
 end;
 
-constructor TmSerializedRoutePrefRoundTripRoadType.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmSerializedRoutePrefRoundTripRoadType.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmSerializedRoutePrefRoundTripDirection.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmSerializedRoutePrefRoundTripDirection.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmSerializedRoutePrefRoundTripMethod.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmSerializedRoutePrefRoundTripMethod.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmSerializedRoutePrefRoundTripUnits.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmSerializedRoutePrefRoundTripUnits.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
 
-constructor TmSerializedRoutePrefRoundTripLength.Create(ATripList: TTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
+constructor TmSerializedRoutePrefRoundTripLength.Create(ATripList: TBaseTripList; AName: ShortString = ''; ALenValue: Cardinal = 0; ADataType: byte = 0);
 begin
   inherited Create(ATripList, GetKey, 0, dtList);
 end;
@@ -3037,7 +2842,7 @@ end;
 
 function TTrackPoint.GetMapCoords: string;
 begin
-  result := FormatMapCoords(CoordAsDec(Swap32(LatAsInt)), CoordAsDec(Swap32(LonAsInt)));
+  result := TTripFuncs.FormatMapCoords(TTripFuncs.CoordAsDec(Swap32(LatAsInt)), TTripFuncs.CoordAsDec(Swap32(LonAsInt)));
 end;
 
 procedure TTrackPoint.Init;
@@ -3063,13 +2868,13 @@ begin
   LatAsInt    := $0;
 end;
 
-constructor TmTrackToRouteInfoMap.Create(ATripList: TTripList;ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+constructor TmTrackToRouteInfoMap.Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited Create(ATripList);
   InitFromStream(ATripList, GetKey, ALenValue, ADataType, AStream);
 end;
 
-procedure TmTrackToRouteInfoMap.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmTrackToRouteInfoMap.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited InitFromStream(ATripList, AName, ALenValue, ADataType, AStream);
   FTrackHeader := Default(TTrackHeader);
@@ -3077,7 +2882,7 @@ begin
     Move(FBytes[0], FTrackHeader, SizeOf(FTrackHeader));
 end;
 
-procedure TmTrackToRouteInfoMap.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmTrackToRouteInfoMap.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   Clear(SizeOf(Cardinal));
@@ -3126,8 +2931,8 @@ var
        (Coords.Lat <> PrevCoords.Lat) then
     begin
       Inc(TrkPtCnt);
-      TrackPoint.LonAsInt := Swap32(CoordAsInt(Coords.Lon));
-      TrackPoint.LatAsInt := Swap32(CoordAsInt(Coords.Lat));
+      TrackPoint.LonAsInt := Swap32(TTripFuncs.CoordAsInt(Coords.Lon));
+      TrackPoint.LatAsInt := Swap32(TTripFuncs.CoordAsInt(Coords.Lat));
       TmpStream.Write(TrackPoint, SizeOf(TrackPoint));
     end;
     PrevCoords := Coords;
@@ -3187,13 +2992,13 @@ begin
 end;
 
 {*** TmGreatRidesInfoMap ***}
-constructor TmGreatRidesInfoMap.Create(ATripList: TTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+constructor TmGreatRidesInfoMap.Create(ATripList: TBaseTripList; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 begin
   inherited Create(ATripList);
   InitFromStream(ATripList, GetKey, ALenValue, ADataType, AStream);
 end;
 
-procedure TmGreatRidesInfoMap.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmGreatRidesInfoMap.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   Clear(SizeOf(Cardinal));
@@ -3207,7 +3012,7 @@ begin
 end;
 
 {*** Header ***}
-constructor THeader.Create(ATripList: TTripList);
+constructor THeader.Create(ATripList: TBaseTripList);
 begin
   inherited Create(ATripList);
   FValue.Id := 'TRPL';
@@ -3240,7 +3045,7 @@ begin
 end;
 
 {*** AllLinks ***}
-constructor TLink.Create(ATripList: TTripList);
+constructor TLink.Create(ATripList: TBaseTripList);
 begin
   inherited Create(ATripList);
   FValue.Id := 'Link';
@@ -3249,7 +3054,7 @@ begin
   FItemList := TItemList.Create;
 end;
 
-constructor TLink.Create(ATripList: TTripList;
+constructor TLink.Create(ATripList: TBaseTripList;
                          ARoutePref: TRoutePreference;
                          ATransportMode: TTransportMode);
 begin
@@ -3296,7 +3101,7 @@ begin
     AnItem.Write(AStream);
 end;
 
-constructor TmAllLinks.Create(ATripList: TTripList);
+constructor TmAllLinks.Create(ATripList: TBaseTripList);
 begin
   inherited Create(ATripList, GetKey, SizeOf(FItemCount), dtList); // Will get Length later, Via Calculate
   FItemList := TItemList.Create;
@@ -3305,7 +3110,7 @@ begin
   FDefTransportMode := TTransportMode.tmAutoMotive;
 end;
 
-procedure TmAllLinks.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmAllLinks.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 var
   LinkCnt: integer;
   LinkItems: integer;
@@ -3340,12 +3145,12 @@ begin
 
     for LinkItems := 0 to ALinkValue.Count -1 do
     begin
-      BytesRead := ReadKeyVAlues(AStream,
-                                 Initiator,
-                                 KeyLen,
-                                 KeyName,
-                                 ValueLen,
-                                 DataType);
+      BytesRead := TTripFuncs.ReadKeyVAlues(AStream,
+                                            Initiator,
+                                            KeyLen,
+                                            KeyName,
+                                            ValueLen,
+                                            DataType);
       if (BytesRead = 0) then
         break;
       SavePos := AStream.Position;
@@ -3362,7 +3167,7 @@ begin
   end;
 end;
 
-procedure TmAllLinks.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmAllLinks.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtList;
@@ -3433,13 +3238,13 @@ procedure TmAllLinks.WriteValue(AStream: TMemoryStream);
 var
   ANitem: TBaseItem;
 begin
-  WriteSwap32(AStream, FItemCount);
+  TTripFuncs.WriteSwap32(AStream, FItemCount);
   for ANitem in FItemList do
     ANitem.Write(AStream);
 end;
 
 {*** Location ***}
-constructor TLocation.Create(ATripList: TTripList;
+constructor TLocation.Create(ATripList: TBaseTripList;
                              ARoutePref: TRoutePreference = TRoutePreference.rmNA;
                              AAdvLevel: TAdvlevel = TAdvlevel.advNA);
 begin
@@ -3569,14 +3374,14 @@ begin
 end;
 
 {*** LocationList ***}
-constructor TmLocations.Create(ATripList: TTripList);
+constructor TmLocations.Create(ATripList: TBaseTripList);
 begin
   inherited Create(ATripList, GetKey, SizeOf(FItemCount), dtList); // Will get Length later, Via Calculate
   FItemList := TItemList.Create;
   FItemCount := 0;
 end;
 
-procedure TmLocations.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmLocations.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 var
   LocCnt: integer;
   LocItems: integer;
@@ -3608,12 +3413,12 @@ begin
     AddLocation(TLocation.Create(ATripList));
     for LocItems := 0 to ALocationValue.Count -1 do
     begin
-      BytesRead := ReadKeyVAlues(AStream,
-                                 Initiator,
-                                 KeyLen,
-                                 KeyName,
-                                 ValueLen,
-                                 DataType);
+      BytesRead := TTripFuncs.ReadKeyVAlues(AStream,
+                                            Initiator,
+                                            KeyLen,
+                                            KeyName,
+                                            ValueLen,
+                                            DataType);
       if (BytesRead = 0) then
         break;
       SavePos := AStream.Position;
@@ -3631,7 +3436,7 @@ begin
   end;
 end;
 
-procedure TmLocations.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmLocations.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtList;
@@ -3752,7 +3557,7 @@ procedure TmLocations.WriteValue(AStream: TMemoryStream);
 var
   ANitem: TBaseItem;
 begin
-  WriteSwap32(AStream, FItemCount);
+  TTripFuncs.WriteSwap32(AStream, FItemCount);
   for ANitem in FItemList do
     ANitem.Write(AStream);
 end;
@@ -3820,7 +3625,7 @@ begin
 end;
 
 // Common create for UdbDir
-constructor TUdbDir.Create(ATripList: TTripList;
+constructor TUdbDir.Create(ATripList: TBaseTripList;
                            AModel: TTripModel;
                            ATripOption: TTripOption;
                            AName: WideString;
@@ -3841,14 +3646,14 @@ begin
   // Copy Name
   case TripVersion[AModel].IsUcs4 of
     true:
-      WideStringToUCS4Array(AName, UCS4String(FUdbDirName));
+      TTripFuncs.WideStringToUCS4Array(AName, UCS4String(FUdbDirName));
     false:
-      WideStringToWideArray(AName, FUdbDirName);
+      TTripFuncs.WideStringToWideArray(AName, FUdbDirName);
   end;
 
   // Init FValue
-  FValue.Lat      := Swap32(CoordAsInt(ALat));
-  FValue.Lon      := Swap32(CoordAsInt(ALon));
+  FValue.Lat      := Swap32(TTripFuncs.CoordAsInt(ALat));
+  FValue.Lon      := Swap32(TTripFuncs.CoordAsInt(ALon));
   FValue.UdbDirMagic := Swap32(Trip_UdbDirMagic);
   FValue.SubClass.PointType := APointType;
 
@@ -3856,7 +3661,7 @@ begin
 end;
 
 // UdbDir Create for <rtept>
-constructor TUdbDir.Create(ATripList: TTripList;
+constructor TUdbDir.Create(ATripList: TBaseTripList;
                            AModel: TTripModel;
                            ATripOption: TTripOption;
                            ALocation: TLocation);
@@ -3898,7 +3703,7 @@ begin
 end;
 
 // UdbDir Create for <gpxx:rpt>
-constructor TUdbDir.Create(ATripList: TTripList;
+constructor TUdbDir.Create(ATripList: TBaseTripList;
                            AModel: TTripModel;
                            ATripOption: TTripOption;
                            GPXSubClass, RoadClass: string;
@@ -3906,8 +3711,8 @@ constructor TUdbDir.Create(ATripList: TTripList;
 begin
   Create(ATripList, AModel, ATripOption, Format('%s %s %s', [RoadClass, Copy(GPXSubClass, 1, 8), Copy(GPXSubClass, 9, 8)]));
 
-  FValue.Lat := Swap32(CoordAsInt(Lat));
-  FValue.Lon := Swap32(CoordAsInt(Lon));
+  FValue.Lat := Swap32(TTripFuncs.CoordAsInt(Lat));
+  FValue.Lon := Swap32(TTripFuncs.CoordAsInt(Lon));
   if (ATripOption = TTripOption.ttCalc) then
     FValue.SubClass.Init(RecalcSubClass(GPXSubClass))
   else
@@ -3932,22 +3737,22 @@ end;
 
 function TUdbDir.GetLat: Double;
 begin
-  result := CoordAsDec(Swap32(FValue.Lat));
+  result := TTripFuncs.CoordAsDec(Swap32(FValue.Lat));
 end;
 
 procedure TUdbDir.SetLat(ALat: Double);
 begin
-  FValue.Lat := Swap32(CoordAsInt(ALat));
+  FValue.Lat := Swap32(TTripFuncs.CoordAsInt(ALat));
 end;
 
 function TUdbDir.GetLon: Double;
 begin
-  result := CoordAsDec(Swap32(FValue.Lon));
+  result := TTripFuncs.CoordAsDec(Swap32(FValue.Lon));
 end;
 
 procedure TUdbDir.SetLon(ALon: Double);
 begin
-  FValue.Lon := Swap32(CoordAsInt(ALon));
+  FValue.Lon := Swap32(TTripFuncs.CoordAsInt(ALon));
 end;
 
 function TUdbDir.GetName: string;
@@ -3960,7 +3765,7 @@ begin
   begin
     case TripList.TripFileVersion.IsUcs4 of
       true:
-        result := UCS4ByteArrayToString(FUdbDirName);
+        result := TTripFuncs.UCS4ByteArrayToString(FUdbDirName);
       false:
         result := PWideChar(Concat(FUdbDirName, WideNullTerminator)); // Make sure there ia a null terminator.
     end;
@@ -3981,7 +3786,7 @@ end;
 
 function TUdbDir.GetMapCoords: string;
 begin
-  result := FormatMapCoords(Lat, Lon);
+  result := TTripFuncs.FormatMapCoords(Lat, Lon);
 end;
 
 function TUdbDir.GetCoords: TCoords;
@@ -4160,7 +3965,7 @@ begin
   result := '0x' + result;
 end;
 
-constructor TmUdbDataHndl.Create(ATripList: TTripList;
+constructor TmUdbDataHndl.Create(ATripList: TBaseTripList;
                                  AHandleId: Cardinal;
                                  AModel: TTripModel = TTripModel.Unknown;
                                  ForceRecalc: boolean = true);
@@ -4358,8 +4163,8 @@ function TmUdbDataHndl.MinBoundsValue(const Coord1, Coord2: integer): double;
 var
   D1: double;
 begin
-  result := CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord1]));
-  D1 := CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord2]));
+  result := TTripFuncs.CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord1]));
+  D1 := TTripFuncs.CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord2]));
   if (D1 < result) then
     result := D1;
 end;
@@ -4368,8 +4173,8 @@ function TmUdbDataHndl.MaxBoundsValue(const Coord1, Coord2: integer): double;
 var
   D1: double;
 begin
-  result := CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord1]));
-  D1 := CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord2]));
+  result := TTripFuncs.CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord1]));
+  D1 := TTripFuncs.CoordAsDec(FValue.GetUnknown3(BoundsOffset[Coord2]));
   if (D1 > result) then
     result := D1;
 end;
@@ -4391,7 +4196,7 @@ var
   Lat, Lon: double;
 begin
   TLBoundsValues(Lat, Lon);
-  result := FormatMapCoords(Lat, Lon);
+  result := TTripFuncs.FormatMapCoords(Lat, Lon);
 end;
 
 function TmUdbDataHndl.GetBoundsBR: string;
@@ -4399,7 +4204,7 @@ var
   Lat, Lon: double;
 begin
   BRBoundsValues(Lat, Lon);
-  result := FormatMapCoords(Lat, Lon);
+  result := TTripFuncs.FormatMapCoords(Lat, Lon);
 end;
 
 function TmUdbDataHndl.GetHasBounds: boolean;
@@ -4418,7 +4223,7 @@ end;
 
 function TmUdbDataHndl.RoutePref: string;
 begin
-  result := UdbDataHndlPref2Desc(FValue.Unknown3[RoutePrefOffset], TripList.FTripModel);
+  result := TTripFuncs.UdbDataHndlPref2Desc(FValue.Unknown3[RoutePrefOffset], TripList.FTripModel);
 end;
 
 function TmUdbDataHndl.TransportMode: string;
@@ -4436,8 +4241,7 @@ begin
   result := '';
   if (Length(FValue.Unknown3) < FloatOffset + SizeOf(TmpFloats)) then
     exit;
-
-  CopyMemory(@TmpFloats[0], @FValue.Unknown3[FloatOffset], SizeOf(TmpFloats));
+  Move(FValue.Unknown3[FloatOffset], TmpFloats[0], SizeOf(TmpFloats));
   Fmt := '%1.6f';
   for Index := Low(TmpFloats) to High(TmpFloats) do
   begin
@@ -4449,12 +4253,12 @@ end;
 
 function TmUdbDataHndl.AdvLevelV6: TAdvLevelV6;
 begin
-  CopyMemory(@result, @FValue.Unknown3[AdvLevelV6Offset], SizeOf(result));
+  Move(FValue.Unknown3[AdvLevelV6Offset], result, SizeOf(result));
 end;
 
 function TmUdbDataHndl.AdvLevelV7: byte;
 begin
-  CopyMemory(@result, @FValue.Unknown3[AdvLevelV7Offset], SizeOf(result));
+  Move(FValue.Unknown3[AdvLevelV7Offset], result, SizeOf(result));
 end;
 
 {*** AllRoutesList ***}
@@ -4463,7 +4267,7 @@ begin
   UdbHandleCount := Swap32(UdbHandleCount);
 end;
 
-constructor TmAllRoutes.Create(ATripList: TTripList);
+constructor TmAllRoutes.Create(ATripList: TBaseTripList);
 begin
   inherited Create(ATripList, GetKey, 0, dtList); // Will get Length later, Via Calculate
   FValue := Default(TmAllRoutesValue);
@@ -4520,7 +4324,7 @@ begin
   end;
 end;
 
-procedure TmAllRoutes.InitFromStream(ATripList: TTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
+procedure TmAllRoutes.InitFromStream(ATripList: TBaseTripList; AName: ShortString; ALenValue: Cardinal; ADataType: byte; AStream: TStream);
 var
   UdbHandleCnt: integer;
   AnUdbHandle: TmUdbDataHndl;
@@ -4558,12 +4362,12 @@ begin
     AnUdbHandle.FUdbHeaderValue.SwapCardinals;
     AnUdbHandle.FUdbHandleId := Swap32(AnUdbHandle.FUdbHeaderValue.Count);
 
-    BytesRead := ReadKeyVAlues(AStream,
-                               Initiator,
-                               KeyLen,
-                               KeyName,
-                               ValueLen,
-                               DataType);
+    BytesRead := TTripFuncs.ReadKeyVAlues(AStream,
+                                          Initiator,
+                                          KeyLen,
+                                          KeyName,
+                                          ValueLen,
+                                          DataType);
     if (BytesRead = 0) then
       break;
     SavePos := AStream.Position;
@@ -4631,7 +4435,7 @@ begin
         TripData.Description := PrevUdbDir.GetName;
         TripData.Coords := PrevUdbDir.MapCoords;
 
-        AddToTripInfo(Triplist.FTripInfoList,
+        AddToTripInfo(Triplist.TripInfoList,
                       TripKey,
                       TripData);
       end;
@@ -4661,7 +4465,7 @@ begin
   end;
 end;
 
-procedure TmAllRoutes.InitFromObject(ATripList: TTripList; ATrip2AddObject: TTrip2AddObject);
+procedure TmAllRoutes.InitFromObject(ATripList: TBaseTripList; ATrip2AddObject: TTrip2AddObject);
 begin
   inherited InitFromObject(ATripList, ATrip2AddObject);
   FDataType := dtList;
@@ -4812,10 +4616,7 @@ begin
   inherited Create;
   FRouteCnt := 0;
   FItemList := TItemList.Create;
-  FTripInfoList := TTripInfoList.Create([doOwnsValues]);
-
   FHeader := nil;
-  TripModel := TTripModel.Unknown;
 end;
 
 constructor TTripList.Create(AModel: TTripModel);
@@ -4829,7 +4630,6 @@ begin
   Clear;
 
   FItemList.Free;
-  FTripInfoList.Free;
   inherited Destroy;
 end;
 
@@ -4837,7 +4637,7 @@ procedure TTripList.Clear;
 var
   ANitem: TBaseItem;
 begin
-  FTripInfoList.Clear;
+  TripInfoList.Clear;
 
   if (Assigned(ItemList)) then
   begin
@@ -4912,11 +4712,6 @@ begin
   end;
 
   Header.UpdateFromTripList(ItemList.Count, FSubLength);
-{$IFDEF DEBUG_POS}
-  AllocConsole;
-  Writeln('Total: ', FSubLength);
-  Readln;
-{$ENDIF}
 end;
 
 procedure TTripList.Recalculate;
@@ -5011,9 +4806,9 @@ begin
       for AnItem in Link.Items do
       begin
         if (AnItem is TmRoutePreference) then
-          Location.RoutePref := TmRoutePreference.RoutePreference(TmRoutePreference(AnItem).AsString, TripModel);
+          Location.RoutePref := TRoutePrefFuncs.RoutePreference(TmRoutePreference(AnItem).AsString, TripModel);
         if (AnItem is TmTransportationMode) then
-          Location.TransportMode := TmTransportationMode.TransPortMethod(TmTransportationMode(AnItem).AsString);
+          Location.TransportMode := TTransportModeFuncs.TransPortMethod(TmTransportationMode(AnItem).AsString);
       end;
       if (ViaPt = 1) then
       begin
@@ -5048,20 +4843,29 @@ begin
     raise Exception.Create(Format(TRP_ERR_Not_Supported, [ModelDescription]));
 
   mLocations := GetItem(TmLocations.GetKey) as TmLocations;
+
   if (mLocations <> nil) and // No Locations, cant be too many...
      (TProcessOptions.MaxViaPoints > 0) and
      (mLocations.GetViaPointCount > TProcessOptions.MaxViaPoints) then
+{$IFDEF FRAMEWORK_VCL}
     MessageDlg(Format(TRP_WRN_Too_Many_Points,
                       [mLocations.GetViaPointCount, ExtractFileName(AFile)]),
                TMsgDlgType.mtWarning, [TMsgDlgBtn.mbOK], 0);
-
+{$ELSE}
+    ShowMessage(Format(TRP_WRN_Too_Many_Points,
+                      [mLocations.GetViaPointCount, ExtractFileName(AFile)]));
+{$ENDIF}
   AStream := TMemoryStream.Create;
   try
     try
       SaveToStream(AStream);
       AStream.SaveToFile(AFile);
     except on E:exception do
-      MessageDlg(e.Message, TMsgDlgType.mtError, [TMsgDlgBtn.mbOK], 0);
+{$IFDEF FRAMEWORK_VCL}
+      MessageDlg(E.Message, TMsgDlgType.mtError, [TMsgDlgBtn.mbOK], 0);
+{$ELSE}
+      ShowMessage(E.Message);
+{$ENDIF}
     end;
   finally
     AStream.Free;
@@ -5070,7 +4874,7 @@ end;
 
 procedure TTripList.ExportTripInfo(AFile: string);
 begin
-  ExportTripInfoToCSV(FTripInfoList, AFile);
+  ExportTripInfoToCSV(TripInfoList, AFile);
 end;
 
 function TTripList.ScanStream(AStream: TStream; AKeyName: ShortString): TBaseItem;
@@ -5096,12 +4900,12 @@ begin
 
     while true do
     begin
-      BytesRead := ReadKeyVAlues(AStream,
-                                 Initiator,
-                                 KeyLen,
-                                 KeyName,
-                                 ValueLen,
-                                 DataType);
+      BytesRead := TTripFuncs.ReadKeyVAlues(AStream,
+                                            Initiator,
+                                            KeyLen,
+                                            KeyName,
+                                            ValueLen,
+                                            DataType);
       if (BytesRead = 0) then
         exit;
       SavePos := AStream.Position;
@@ -5136,11 +4940,6 @@ begin
   end;
 end;
 
-procedure TTripList.SetTripFileVersion(ATripFileVersion: TTripVersion);
-begin
-  FTripFileVersion := ATripFileVersion;
-end;
-
 function TTripList.LoadFromStream(AStream: TStream): boolean;
 var
   AHeader: TGenericHeaderValue;
@@ -5171,12 +4970,12 @@ begin
 
   while true do
   begin
-    BytesRead := ReadKeyVAlues(AStream,
-                               Initiator,
-                               KeyLen,
-                               KeyName,
-                               ValueLen,
-                               DataType);
+    BytesRead := TTripFuncs.ReadKeyVAlues(AStream,
+                                          Initiator,
+                                          KeyLen,
+                                          KeyName,
+                                          ValueLen,
+                                          DataType);
     if (BytesRead = 0) then
       break;
     SavePos := AStream.Position;
@@ -5368,20 +5167,20 @@ begin
   begin
     for UdbDataHndl in AllRoutes.Items do
     begin
-      LatMin := CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(0)));
-      LonMin := CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(1)));
-      LatMax := CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(2)));
-      LonMax := CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(3)));
+      LatMin := TTripFuncs.CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(0)));
+      LonMin := TTripFuncs.CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(1)));
+      LatMax := TTripFuncs.CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(2)));
+      LonMax := TTripFuncs.CoordAsDec(UdbDataHndl.FValue.GetUnknown3(UdbDataHndl.GetBoundsOffset(3)));
       if (LatMin <> 0) and
          (LonMin <> 0) and
          (LatMax <> 0) and
          (LatMax <> 0) then
       begin
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(LatMin, LonMin)]) );
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(LatMin, LonMax)]) );
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(LatMax, LonMax)]) );
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(LatMax, LonMin)]) );
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(LatMin, LonMin)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(LatMin, LonMin)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(LatMin, LonMax)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(LatMax, LonMax)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(LatMax, LonMin)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(LatMin, LonMin)]) );
         OutStringList.Add(Format('  CreateTrack("Bounds %s", ''%s'', true);', [EscapedTripName, OSM_Bounds_Color]));
       end;
     end;
@@ -5389,7 +5188,7 @@ begin
     begin
       HasUdbs := HasUdbs or (UdbDataHndl.Items.Count > 0);
       for UdbDir in UdbDataHndl.Items do
-        OutStringList.Add(Format('  AddTrkPoint(%s);', [FormatMapCoords(UdbDir.Lat, UdbDir.Lon)]) );
+        OutStringList.Add(Format('  AddTrkPoint(%s);', [TTripFuncs.FormatMapCoords(UdbDir.Lat, UdbDir.Lon)]) );
     end;
   end;
 
@@ -5646,7 +5445,7 @@ begin
       RTMethod[ViaPt]     := DefRoundTripMethod;
       RTUnits[ViaPt]      := DefRoundTripUnits;
       TmpLenStream.Write(DefRoundTripLengthSize, SizeOf(DefRoundTripLengthSize));
-      WriteSwap32(TmpLenStream, DefRoundTripLength);
+      TTripFuncs.WriteSwap32(TmpLenStream, DefRoundTripLength);
     end;
 
     PrepStream(TmpStream, SegmentCount, RTRoadType);
@@ -5764,7 +5563,7 @@ begin
 end;
 
 procedure TTripList.AddLocation_Zumo396_346(const Locations: TmLocations;
-                                        const Location2Add: TLocation2Add);
+                                            const Location2Add: TLocation2Add);
 begin
   Locations.AddLocation(TLocation.Create(Self));
 
@@ -5780,7 +5579,7 @@ begin
 end;
 
 procedure TTripList.AddLocation_Zumo595_395_345(const Locations: TmLocations;
-                                        const Location2Add: TLocation2Add);
+                                                const Location2Add: TLocation2Add);
 begin
   Locations.AddLocation(TLocation.Create(Self));
   Locations.Add(TmScPosn.Create(Self, Location2Add.Lat, Location2Add.Lon, ScPosnSize[TripModel]));
@@ -6254,7 +6053,7 @@ begin
 
       AnUdbHandle.FValue.ShapingCount := RoutePointList.Count -2;
       if (AnUdbHandle.ShapeOffset <> 0) then
-        GenShapeBitmap(RoutePointList.Count -2, @AnUdbHandle.FValue.Unknown3[AnUdbHandle.ShapeOffset]);
+        TTripFuncs.GenShapeBitmap(RoutePointList.Count -2, @AnUdbHandle.FValue.Unknown3[AnUdbHandle.ShapeOffset]);
       for RoutePointId := 0 to RoutePointList.Count -2 do
       begin
         TripKey.RoutePointId := RoutePointId;
@@ -6328,7 +6127,7 @@ begin
               TripData.Dist := CurDist;
               TripData.Time := ProcessOptions.ComputeTime(PrevUdbDir.RoadClass, CurDist);
 
-              PrevUdbDir.FValue.Time := AddToTripInfo(FTripInfoList,
+              PrevUdbDir.FValue.Time := AddToTripInfo(TripInfoList,
                                                       TripKey,
                                                       TripData);
               // TM Extensions?
@@ -6455,17 +6254,6 @@ begin
     end;
 end;
 
-procedure TTripList.SetTripModel(ATripModel: TTripModel);
-begin
-  FTripModel := ATripModel;
-  FModelDescription := GetEnumName(TypeInfo(TTripModel), Ord(FTripModel));
-  TripFileVersion := TripVersion[FTripModel];
-end;
-
-function TTripList.GetTripModel: TTripModel;
-begin
-  result := FTripModel;
-end;
 
 // Is the TripList calculated?
 function TTripList.GetIsCalculated: boolean;
@@ -6580,7 +6368,7 @@ var
   APersistentClass: TPersistentClass;
 begin
   result := nil;
-  APersistentClass := GetClassFromKeyName(AKeyName);
+  APersistentClass := TTripFuncs.GetClassFromKeyName(AKeyName);
   if (Assigned(APersistentClass)) then
   begin
     result := TBaseDataItem(APersistentClass.Create);
@@ -6598,9 +6386,9 @@ function TTripList.CreateItemFromStream(AKeyName: ShortString;
 var
   APersistentClass: TPersistentClass;
 begin
-  APersistentClass := GetClassFromKeyName(AKeyName);
+  APersistentClass := TTripFuncs.GetClassFromKeyName(AKeyName);
   if (Assigned(APersistentClass)) then
-    result := TBaseItem(APersistentClass.Create)
+    result := TbaseItem(APersistentClass.Create)
   else
   begin
     // Create class by known (basic) datatype
@@ -6638,8 +6426,8 @@ begin
   Add(TmOptimized.Create(Self));
   Add(TmTotalTripTime.Create(Self));
   Add(TmImported.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmTotalTripDistance.Create(Self));
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
@@ -6697,10 +6485,10 @@ begin
     Add(TmAllRoutes.Create(Self)); // Add Placeholder for AllRoutes
     Add(TmRoutePreferencesAdventurousPopularPaths.Create(Self));
     Add(TmPartOfSplitRoute.Create(Self));
-    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
+    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
     Add(TmShowLastStopAsShapingPoint.Create(Self));
     Add(TmRoutePreferencesAdventurousMode.Create(Self));
-    Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+    Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
     Add(TmLocations.Create(Self));
   finally
     TmpStream.Free;
@@ -6748,8 +6536,8 @@ begin
     Add(TmIsRoundTrip.Create(Self));
     Add(TmRoutePreferencesAdventurousHillsAndCurves.Create(Self));
     Add(TmSerializedRoutePrefRoundTripLength.Create(Self));
-    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-    Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+    Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
     Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
     Add(TmLocations.Create(Self));
     Add(TmPartOfSplitRoute.Create(Self));
@@ -6804,8 +6592,8 @@ begin
     Add(TmImported.Create(Self));
     Add(TmRoutePreferencesAdventurousHillsAndCurves.Create(Self));
     Add(TmIsRoundTrip.Create(Self));
-    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-    Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+    Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+    Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
     Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
     Add(TmLocations.Create(Self));
     Add(TmPartOfSplitRoute.Create(Self));
@@ -6839,8 +6627,8 @@ begin
   Add(TmParentTripName.Create(Self, TripName));
   Add(TmTotalTripTime.Create(Self));
   Add(TmAvoidancesChanged.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
   Add(TmPartOfSplitRoute.Create(Self));
@@ -6854,14 +6642,14 @@ begin
   SetHeader(THeader.Create(Self));
 
   Add(TmTotalTripDistance.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
   Add(TmAllRoutes.Create(Self));
   Add(TmTripDate.Create(Self));
   Add(TmParentTripId.Create(Self));
   Add(TmImported.Create(Self));
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmPartOfSplitRoute.Create(Self));
   Add(TmTotalTripTime.Create(Self));
   Add(TmDayNumber.Create(Self));
@@ -6883,8 +6671,8 @@ begin
   Add(TmIsRoundTrip.Create(Self));
   Add(TmLocations.Create(Self));
   Add(TmPartOfSplitRoute.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmTripName.Create(Self, TripName));
   Add(TmVersionNumber.Create(Self, TripFileVersion));
 end;
@@ -6902,8 +6690,8 @@ begin
   Add(TmImported.Create(Self));
   Add(TmPartOfSplitRoute.Create(Self));
   Add(TmAvoidancesChanged.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
   Add(TmTotalTripDistance.Create(Self));
@@ -6935,7 +6723,7 @@ begin
     Add(TmRoutePreferences.Create(Self));
     Add(TmImported.Create(Self));
     Add(TmRoutePreferencesAdventurousMode.Create(Self));
-    Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+    Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
     Add(TmTotalTripDistance.Create(Self));
     Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
     Add(TmLocations.Create(Self));
@@ -6957,8 +6745,8 @@ begin
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
   Add(TmPartOfSplitRoute.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmTripName.Create(Self, TripName));
   Add(TmVersionNumber.Create(Self, TripFileVersion));
 end;
@@ -6984,8 +6772,8 @@ begin
   Add(TmFileName.Create(Self, Format(Trip_TripFileName, [TripName])));
   Add(TmLocations.Create(Self));
   Add(TmPartOfSplitRoute.Create(Self));
-  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TmRoutePreference.RoutePreference(CalculationMode, TripModel)));
-  Add(TmTransportationMode.Create(Self, TmTransportationMode.TransPortMethod(TransportMode)));
+  Add(TmRoutePreference.Create(Self, RoutePrefType[TripModel], TRoutePrefFuncs.RoutePreference(CalculationMode, TripModel)));
+  Add(TmTransportationMode.Create(Self, TTransportModeFuncs.TransPortMethod(TransportMode)));
   Add(TmTripName.Create(Self, TripName));
   Add(TmVersionNumber.Create(Self, TripFileVersion));
 end;
@@ -7182,7 +6970,7 @@ begin
           if (Arrival <> '') then
             RoutePt.AddChild('trp:DepartureTime').NodeValue := Arrival;
           if (RoutePref <> TRoutePreference.rmNA) then
-            RoutePt.AddChild('trp:CalculationMode').NodeValue := Expl2GpxDesc(RoutePref)
+            RoutePt.AddChild('trp:CalculationMode').NodeValue := TTripFuncs.Expl2GpxDesc(RoutePref)
           else
             RoutePt.AddChild('trp:CalculationMode').NodeValue := CalculationMode;
           if (AdventurousMode <> '') then
@@ -7313,9 +7101,6 @@ end;
 initialization
 
 begin
-  FloatFormatSettings.ThousandSeparator := ',';
-  FloatFormatSettings.DecimalSeparator := '.';
-
   System.Classes.RegisterClasses([
   // TByteItem
     TmDayNumber, TmRoutePreference, TmTransportationMode,
@@ -7368,3 +7153,4 @@ begin
 end;
 
 end.
+

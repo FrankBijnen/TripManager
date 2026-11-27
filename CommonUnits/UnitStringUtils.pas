@@ -4,8 +4,11 @@ unit UnitStringUtils;
 interface
 
 uses
-  System.Sysutils, System.Variants, System.Classes,
-  Winapi.ShellAPI, Winapi.Windows;
+  System.Sysutils, System.Variants, System.Classes, System.IOUtils
+{$IFDEF FRAMEWORK_VCL}
+  , Winapi.ShellAPI, Winapi.Windows
+{$ENDIF}
+  ;
 
 type
   T4Bytes = array[0..3] of byte;
@@ -19,7 +22,21 @@ type
     property Value: string read FValue write FValue;
   end;
 
+
+{$IFDEF FRAMEWORK_VCL}
+function VerInfo(IncludeCompany: boolean = false): string;
+function ShiftPressed: boolean;
+function AltPressed: boolean;
+function CtrlPressed: boolean;
+function VKeyPressed(AKey: integer): boolean;
+function SelectDirectory(const ACaption: string; var ADirectory: string): boolean;
+function SelectDirectoryOrFile(const ACaption: string;
+                               const ARoot: WideString;
+                               var APath: string): boolean;
+{$ENDIF}
+
 procedure BreakPoint;
+procedure DebugMsg(const Msg: array of variant);
 function SenSize(const S: int64): string;
 function Intd(const N: Integer; const D: Integer): string;
 function Spc(const Cnt: integer): string;
@@ -38,7 +55,6 @@ procedure AdjustLatLon(var Lat, Lon: string; No_Decimals: integer);
 procedure CheckHRGuid(HR: Hresult);
 procedure PrepStream(TmpStream: TMemoryStream; const Buffer: array of Cardinal);  overload;
 procedure PrepStream(TmpStream: TMemoryStream; const Count: Cardinal; const Buffer: array of WORD); overload;
-procedure DebugMsg(const Msg: array of variant);
 function TempFilename(const Prefix: string): string;
 function GetAppData: string;
 function WildCardDrive(const APath: string): string;
@@ -58,27 +74,19 @@ function GetOSMTemp: string;
 function GetRoutesTmp: string;
 function GetDeviceTmp: string;
 procedure DeleteTempFiles(const ATempPath, AMask: string);
-function RemovePath(const ADir: string; const AFlags: FILEOP_FLAGS = FOF_NO_UI; Retries: integer = 3): boolean;
-function SelectDirectory(const ACaption: string; var ADirectory: string): boolean;
-function SelectDirectoryOrFile(const ACaption: string;
-                               const ARoot: WideString;
-                               var APath: string): boolean;
+function RemovePath(const ADir: string; const Retries: integer = 3): boolean;
 function GPX2HTMLColor(GPXColor: string): string;
 function Explore2GPXColor(ExploreColor: integer): string;
 function GetLocaleSetting: TFormatSettings;
-function VerInfo(IncludeCompany: boolean = false): string;
 function UserAgent: string;
 function DynArray(const ConstArray: array of integer): TDynArrayType;
 procedure CheckSurrogate(const AWideString: string);
-function ShiftPressed: boolean;
-function AltPressed: boolean;
-function CtrlPressed: boolean;
-function VKeyPressed(AKey: integer): boolean;
 function FormatHex(ACardinal: Cardinal): string;
 
 var
   CreatedTempPath: string;
   App_Prefix: string;
+  FloatFormatSettings: TFormatSettings; // for FormatFloat -see Initialization
 
 resourcestring
   STR_ERR_ErrorCreating   = 'Error creating: %s';
@@ -87,11 +95,17 @@ resourcestring
 implementation
 
 uses
-  System.Math, System.StrUtils, Winapi.ShlObj, Winapi.KnownFolders, Winapi.ActiveX,
-  Vcl.Forms, Vcl.Dialogs, Vcl.FileCtrl;
+  System.Math, System.StrUtils
+{$IFDEF FRAMEWORK_VCL}
+  , Winapi.ShlObj, Winapi.KnownFolders, Winapi.ActiveX
+  , Vcl.Forms, Vcl.Dialogs, Vcl.FileCtrl
+{$ELSE}
+{$IFDEF ANDROID}
+  , Posix.Unistd
+{$ENDIF}
+{$ENDIF}
+  ;
 
-var
-  FloatFormatSettings: TFormatSettings; // for FormatFloat -see Initialization
 
 const
   LenFileSize = 11;
@@ -117,11 +131,155 @@ begin
   inherited;
 end;
 
+{$IFDEF FRAMEWORK_VCL}
+
+function QueryItem(Buf: PByte; Item: string): PChar;
+var
+  Len: DWORD;
+begin
+  if not VerQueryValue(Buf, PChar('stringFileInfo\040904E4\' + Item), Pointer(result), Len) then
+     result := '';
+end;
+
+function VerInfo(IncludeCompany: boolean = false): string;
+var
+  S: string;
+  Buf: PByte;
+  Len: DWORD;
+begin
+  S := Application.ExeName;
+  Len := GetFileVersionInfoSize(PChar(S), Len);
+  if (Len > 0) then
+  begin
+    Buf := AllocMem(Len);
+    try
+      GetFileVersionInfo(PChar(S), 0, Len, Buf);
+      S := 'ProductName';
+      result := QueryItem(Buf, S);
+{$IFDEF WIN64}
+      result := S + ': ' + #9 + result + ' (Win64)' + #10;
+{$ELSE}
+      result := S + ': ' + #9 + result + ' (Win32)' + #10;
+{$ENDIF}
+      S := 'FileDescription';
+      result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
+      S := 'FileVersion';
+      result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
+      S := 'CompilerVersion';
+      result := result + S + ': ' + #9 + FormatFloat('#0.0', CompilerVersion, FormatSettings) +#10;
+      S := 'LegalCopyRight';
+      result := result + S + ': ' + #9 + QueryItem(Buf, S) +#10;
+      if (IncludeCompany) then
+      begin
+        S := 'CompanyName';
+        result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
+      end;
+    finally
+      FreeMem(Buf, Len);
+    end;
+  end
+  else
+    result := 'No FileVersionInfo found';
+end;
+
+function UserAgent: string;
+var
+  Buf: PByte;
+  Len: DWORD;
+begin
+  result := '';
+  Len := GetFileVersionInfoSize(PChar(Application.ExeName), Len);
+  if (Len > 0) then
+  begin
+    Buf := AllocMem(Len);
+    try
+      GetFileVersionInfo(PChar(Application.ExeName), 0, Len, Buf);
+      result := QueryItem(Buf, 'ProductName') + '/' + QueryItem(Buf, 'ProductVersion') + ' (https://github.com/)';
+    finally
+      FreeMem(Buf, Len);
+    end;
+  end
+end;
+
+function ShiftPressed: boolean;
+begin
+  result := (GetAsyncKeyState(VK_SHIFT) and $8000) <> 0;
+end;
+
+function AltPressed: boolean;
+begin
+  result := (GetAsyncKeyState(VK_MENU) and $8000) <> 0;
+end;
+
+function CtrlPressed: boolean;
+begin
+  result := (GetAsyncKeyState(VK_CONTROL) and $8000) <> 0;
+end;
+
+function VKeyPressed(AKey: integer): boolean;
+begin
+  result := (GetAsyncKeyState(AKey) and $8000) <> 0;
+end;
+
+function SelectDirectory(const ACaption: string; var ADirectory: string): boolean;
+var
+  ADialog: TFileOpenDialog;
+begin
+  ADialog := TFileOpenDialog.Create(nil);
+  try
+    ADialog.Title := ACaption;
+    ADialog.DefaultFolder := ADirectory;
+    ADialog.Options := [fdoPickFolders, fdoForceFileSystem, fdoPathMustExist, fdoNoReadOnlyReturn];
+    result := ADialog.Execute(Application.Handle);
+    if (result) then
+      ADirectory := IncludeTrailingPathDelimiter(ADialog.FileName);
+  finally
+    ADialog.Free;
+  end;
+end;
+
+function SelectDirectoryOrFile(const ACaption: string;
+                               const ARoot: WideString;
+                               var APath: string): boolean;
+begin
+  result := Vcl.FileCtrl.SelectDirectory(ACaption, ARoot, APath,
+              [TSelectDirExtOpt.sdNewFolder, TSelectDirExtOpt.sdShowEdit, TSelectDirExtOpt.sdNewUI, TSelectDirExtOpt.sdShowFiles],
+              nil);
+end;
+
+{$ELSE}
+
+function UserAgent: string;
+begin
+  result := Paramstr(0) + ' (https://github.com/)';
+end;
+
+{$ENDIF}
+
 procedure BreakPoint;
-{$IFDEF DEBUG}
-asm int 3
+{$IFDEF MSWINDOWS}
+  {$IFDEF DEBUG}
+  asm int 3
+  {$ELSE}
+  begin
+  {$ENDIF}
 {$ELSE}
 begin
+{$ENDIF}
+end;
+
+procedure DebugMsg(const Msg: array of variant);
+{$IFDEF FRAMEWORK_VCL}
+var
+  I: integer;
+  FMsg: string;
+{$ENDIF}
+begin
+{$IFDEF FRAMEWORK_VCL}
+  Fmsg := Format('%s %s %s', ['DebugMsg', Paramstr(0), IntToStr(GetCurrentThreadId)]);
+  for I := 0 to High(Msg) do
+    FMsg := Format('%s,%s', [FMsg, VarToStr(Msg[I])]);
+  OutputDebugString(PChar(FMsg));
 {$ENDIF}
 end;
 
@@ -282,45 +440,44 @@ begin
   Lon := Trim(Lon);
 end;
 
-procedure DebugMsg(const Msg: array of variant);
-var
-  I: integer;
-  FMsg: string;
-begin
-  Fmsg := Format('%s %s %s', ['DebugMsg', Paramstr(0), IntToStr(GetCurrentThreadId)]);
-  for I := 0 to High(Msg) do
-    FMsg := Format('%s,%s', [FMsg, VarToStr(Msg[I])]);
-  OutputDebugString(PChar(FMsg));
-end;
-
 function TempPath: string;
-var ADir: array [0 .. MAX_PATH] of char;
 begin
-  GetTempPath(MAX_PATH, ADir);
-  result := StrPas(ADir);
+  result := TPath.GetTempPath;
 end;
 
 function TempFilename(const Prefix: string): string;
+{$IFDEF FRAMEWORK_VCL}
 var
   AName, ADir: array [0 .. MAX_PATH] of char;
+{$ENDIF}
 begin
+{$IFDEF FRAMEWORK_VCL}
   GetTempPath(MAX_PATH, ADir);
   GetTempFilename(ADir, PChar(Prefix), 0, AName);
   result := StrPas(AName);
+{$ELSE}
+  result := TPath.GetTempFileName;
+{$ENDIF}
 end;
 
 function GetAppData: string;
+{$IFDEF FRAMEWORK_VCL}
 var
   NameBuffer: PChar;
+{$ENDIF}
 begin
   result := '';
+{$IFDEF FRAMEWORK_VCL}
   if SUCCEEDED(SHGetKnownFolderPath(FOLDERID_RoamingAppData, 0, 0, NameBuffer)) then
   begin
     result := IncludeTrailingPathDelimiter(StrPas(NameBuffer)) + IncludeTrailingPathDelimiter(Application.Title);
     CoTaskMemFree(NameBuffer);
-    if not System.Sysutils.DirectoryExists(result) then
-      CreateDir(result);
   end;
+{$ELSE}
+  result := IncludeTrailingPathDelimiter(TPath.GetDocumentsPath) + IncludeTrailingPathDelimiter(Paramstr(0));
+{$ENDIF}
+  if not System.Sysutils.DirectoryExists(result) then
+    CreateDir(result);
 end;
 
 function WildCardDrive(const APath: string): string;
@@ -417,6 +574,42 @@ begin
   System.Sysutils.FindClose(Fs);
 end;
 
+function RemovePath(const ADir: string; const Retries: integer = 3): boolean;
+{$IFDEF FRAMEWORK_VCL}
+var
+  ShOp: TSHFileOpStruct;
+  ShResult: integer;
+  CurrentTry: integer;
+{$ENDIF}
+begin
+  result := false;
+  if not(System.Sysutils.DirectoryExists(ADir)) then
+    exit;
+
+{$IFDEF FRAMEWORK_VCL}
+  CurrentTry := Retries;
+  repeat
+    ShOp := Default(TSHFileOpStruct);
+    ShOp.Wnd := Application.Handle;
+    ShOp.wFunc := FO_DELETE;
+    ShOp.pFrom := PChar(ADir + #0);
+    ShOp.pTo := nil;
+    ShOp.fFlags := FOF_NO_UI;
+    ShResult := SHFileOperation(ShOp);
+    if (ShResult = 0) then
+      break;
+    Dec(CurrentTry);
+    Sleep(100);
+
+  until (CurrentTry < 1);
+  if (ShResult <> 0) and (ShOp.fAnyOperationsAborted = false) then
+    ShowMessage(Format('Remove directory failed code %u', [ShResult]));
+  result := (ShResult = 0);
+{$ELSE}
+  TDirectory.Delete(ADir, true);
+{$ENDIF}
+end;
+
 function EscapeDQuote(const HTML: string): string;
 begin
   result := ReplaceAll(HTML, ['"'], ['\"']);
@@ -457,38 +650,6 @@ end;
 function CombinePath(const APath, AFile: string): string;
 begin
   result := Format('%s%s', [IncludeTrailingPathDelimiter(APath), AFile]);
-end;
-
-function RemovePath(const ADir: string; const AFlags: FILEOP_FLAGS = FOF_NO_UI; Retries: integer = 3): boolean;
-var
-  ShOp: TSHFileOpStruct;
-  ShResult: integer;
-  CurrentTry: integer;
-begin
-  result := false;
-  if not(System.Sysutils.DirectoryExists(ADir)) then
-    exit;
-
-  CurrentTry := Retries;
-  repeat
-    ShOp := Default(TSHFileOpStruct);
-    ShOp.Wnd := Application.Handle;
-    ShOp.wFunc := FO_DELETE;
-    ShOp.pFrom := PChar(ADir + #0);
-    ShOp.pTo := nil;
-    ShOp.fFlags := AFlags;
-    ShResult := SHFileOperation(ShOp);
-    if (ShResult = 0) then
-      break;
-
-    Dec(CurrentTry);
-    Sleep(100);
-
-  until (CurrentTry < 1);
-
-  if (ShResult <> 0) and (ShOp.fAnyOperationsAborted = false) then
-    ShowMessage(Format('Remove directory failed code %u', [ShResult]));
-  result := (ShResult = 0);
 end;
 
 function GPX2HTMLColor(GPXColor: string): string;
@@ -542,7 +703,11 @@ end;
 function GetLocaleSetting: TFormatSettings;
 begin
   // Get Windows settings, and modify decimal separator and negcurr
+{$IFDEF FRAMEWORK_VCL}
   Result := TFormatSettings.Create(GetThreadLocale);
+{$ELSE}
+  Result := TFormatSettings.Invariant;
+{$ENDIF}
   with Result do
   begin
     DecimalSeparator := '.'; // The decimal separator is a . PERIOD!
@@ -550,104 +715,10 @@ begin
   end;
 end;
 
-function QueryItem(Buf: PByte; Item: string): PChar;
-var
-  Len: DWORD;
-begin
-  if not VerQueryValue(Buf, PChar('stringFileInfo\040904E4\' + Item), Pointer(result), Len) then
-     result := '';
-end;
-
-function VerInfo(IncludeCompany: boolean = false): string;
-var
-  S: string;
-  Buf: PByte;
-  Len: DWORD;
-begin
-  S := Application.ExeName;
-  Len := GetFileVersionInfoSize(PChar(S), Len);
-  if (Len > 0) then
-  begin
-    Buf := AllocMem(Len);
-    try
-      GetFileVersionInfo(PChar(S), 0, Len, Buf);
-      S := 'ProductName';
-      result := QueryItem(Buf, S);
-{$IFDEF WIN64}
-      result := S + ': ' + #9 + result + ' (Win64)' + #10;
-{$ELSE}
-      result := S + ': ' + #9 + result + ' (Win32)' + #10;
-{$ENDIF}
-      S := 'FileDescription';
-      result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
-      S := 'FileVersion';
-      result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
-      S := 'CompilerVersion';
-      result := result + S + ': ' + #9 + FormatFloat('#0.0', CompilerVersion, FormatSettings) +#10;
-      S := 'LegalCopyRight';
-      result := result + S + ': ' + #9 + QueryItem(Buf, S) +#10;
-      if (IncludeCompany) then
-      begin
-        S := 'CompanyName';
-        result := result + S + ': ' + #9 + QueryItem(Buf, S) + #10;
-      end;
-    finally
-      FreeMem(Buf, Len);
-    end;
-  end
-  else
-    result := 'No FileVersionInfo found';
-end;
-
-function UserAgent: string;
-var
-  Buf: PByte;
-  Len: DWORD;
-begin
-  result := '';
-  Len := GetFileVersionInfoSize(PChar(Application.ExeName), Len);
-  if (Len > 0) then
-  begin
-    Buf := AllocMem(Len);
-    try
-      GetFileVersionInfo(PChar(Application.ExeName), 0, Len, Buf);
-      result := QueryItem(Buf, 'ProductName') + '/' + QueryItem(Buf, 'ProductVersion') + ' (https://github.com/)';
-    finally
-      FreeMem(Buf, Len);
-    end;
-  end
-end;
-
-function SelectDirectory(const ACaption: string; var ADirectory: string): boolean;
-var
-  ADialog: TFileOpenDialog;
-begin
-  ADialog := TFileOpenDialog.Create(nil);
-  try
-    ADialog.Title := ACaption;
-    ADialog.DefaultFolder := ADirectory;
-    ADialog.Options := [fdoPickFolders, fdoForceFileSystem, fdoPathMustExist, fdoNoReadOnlyReturn];
-    result := ADialog.Execute(Application.Handle);
-    if (result) then
-      ADirectory := IncludeTrailingPathDelimiter(ADialog.FileName);
-  finally
-    ADialog.Free;
-  end;
-end;
-
-function SelectDirectoryOrFile(const ACaption: string;
-                               const ARoot: WideString;
-                               var APath: string): boolean;
-begin
-  result := Vcl.FileCtrl.SelectDirectory(ACaption, ARoot, APath,
-              [TSelectDirExtOpt.sdNewFolder, TSelectDirExtOpt.sdShowEdit, TSelectDirExtOpt.sdNewUI, TSelectDirExtOpt.sdShowFiles],
-              nil);
-end;
-
 function DynArray(const ConstArray: array of integer): TDynArrayType;
 begin
   SetLength(result, Length(ConstArray));
-  MoveMemory(@result[0], @ConstArray, SizeOf(ConstArray));
+  Move(ConstArray, result[0], SizeOf(ConstArray));
 end;
 
 procedure CheckSurrogate(const AWideString: string);
@@ -659,38 +730,10 @@ begin
       raise Exception.Create(Format(STR_ERR_Invalid_Chars, [AWideString]));
 end;
 
-function ShiftPressed: boolean;
-begin
-  result := (GetAsyncKeyState(VK_SHIFT) and $8000) <> 0;
-end;
-
-function AltPressed: boolean;
-begin
-  result := (GetAsyncKeyState(VK_MENU) and $8000) <> 0;
-end;
-
-function CtrlPressed: boolean;
-begin
-  result := (GetAsyncKeyState(VK_CONTROL) and $8000) <> 0;
-end;
-
-function VKeyPressed(AKey: integer): boolean;
-begin
-  result := (GetAsyncKeyState(AKey) and $8000) <> 0;
-end;
-
 function FormatHex(ACardinal: Cardinal): string;
 begin
   result := IntToHex(ACardinal, 8);
   result := Format('%s%s %s%s %s%s %s%s', [result[1], result[2], result[3], result[4], result[5], result[6], result[7], result[8]]);
-end;
-
-// Can be used to check for single instance
-function CreateOwnedMutex: THandle;
-begin
-  result := CreateMutex(nil, true, PChar(Application.Title));
-  if (GetLastError = ERROR_ALREADY_EXISTS) then
-    result := 0;
 end;
 
 initialization

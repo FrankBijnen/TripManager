@@ -146,7 +146,8 @@ uses
   System.SysUtils, System.Math,
   Winapi.ShellAPI,
   Vcl.Clipbrd, Vcl.Graphics,
-  UDmRoutePoints, UnitTripObjects, UnitStringUtils, UnitBaseMTP, UnitModelConv, UnitRegistry, UnitRegistryKeys,
+  UDmRoutePoints, UnitStringUtils, UnitBaseMTP, UnitModelConv, UnitRegistry, UnitRegistryKeys,
+  UnitTripObjects,
   UFrmEditRoutePref;
 
 {$R *.dfm}

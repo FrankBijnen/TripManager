@@ -739,7 +739,7 @@ end;
 function TGarminDrv_Device.DelFile(const SFile: string; const Recurse: boolean = false): boolean;
 begin
   if (Recurse) then
-    result := RemovePath(SFile, FOF_NO_UI, 1)
+    result := RemovePath(SFile, 1)
   else
     result := DeleteFile(Pchar(SFile));
 end;

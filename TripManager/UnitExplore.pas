@@ -371,7 +371,7 @@ begin
            (ViaCnt < JSONMetaRoutePrefArray.Count) then
         begin
           RoutePreference := TRoutePreference(JSONMetaRoutePrefArray[ViaCnt].AsType<integer>);
-          ViaPt.AddChild('trp:CalculationMode').NodeValue := Expl2GpxDesc(RoutePreference);
+          ViaPt.AddChild('trp:CalculationMode').NodeValue := TTripFuncs.Expl2GpxDesc(RoutePreference);
 
           if (RoutePreference in [TRoutePreference.rmAdventurous]) then
           begin

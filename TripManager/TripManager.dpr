@@ -55,7 +55,8 @@ uses
   UnitTripOverview in '..\CommonUnits\UnitTripOverview.pas',
   UnitRedirect in '..\CommonUnits\UnitRedirect.pas',
   UnitMapUtils in '..\CommonUnits\UnitMapUtils.pas',
-  UnitBaseMTP in '..\CommonUnits\Mtp\UnitBaseMTP.pas';
+  UnitBaseMTP in '..\CommonUnits\Mtp\UnitBaseMTP.pas',
+  UnitVehProfile in '..\CommonUnits\UnitVehProfile.pas';
 
 {$R *.res}
 

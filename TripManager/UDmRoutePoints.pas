@@ -154,7 +154,6 @@ const
 
 var
   RegionalFormatSettings: TFormatSettings;
-  FloatFormatSettings: TFormatSettings;
 
 constructor TCDSBookMark.Create(ACDS: TClientDataset);
 begin
@@ -179,8 +178,6 @@ end;
 procedure TDmRoutePoints.DataModuleCreate(Sender: TObject);
 begin
   RegionalFormatSettings := TFormatSettings.Create(GetThreadLocale);
-  FloatFormatSettings.ThousandSeparator := ',';
-  FloatFormatSettings.DecimalSeparator := '.';
   FRoutePickList := '';
   FTransportPickList := '';
 end;
@@ -232,7 +229,7 @@ end;
 procedure TDmRoutePoints.CdsRoutePointsAfterInsert(DataSet: TDataSet);
 begin
   CdsRoutePointsId.AsInteger := IdToInsert;
-  CdsRoutePointsRoutePref.AsInteger := Ord(TmRoutePreference.RoutePreference(
+  CdsRoutePointsRoutePref.AsInteger := Ord(TRoutePrefFuncs.RoutePreference(
                                             CdsRouteRoutePreference.AsString,
                                             TTripList(FTripList).TripModel)) shl 8;
   if (DataSet.ControlsDisabled) then
@@ -487,10 +484,10 @@ begin
       if (HasAllLinks[TTripList(FTripList).TripModel]) then
       begin
         Links := TmAllLinks(TTripList(FTripList).GetItem(TmAllLinks.GetKey));
-        Links.DefRoutePref := TmRoutePreference.RoutePreference(
+        Links.DefRoutePref := TRoutePrefFuncs.RoutePreference(
                                 CdsRouteRoutePreference.AsString,
                                 TTripList(FTripList).TripModel);
-        Links.DefTransportMode := TmTransportationMode.TransPortMethod(CdsRouteTransportationMode.AsString);
+        Links.DefTransportMode := TTransportModeFuncs.TransPortMethod(CdsRouteTransportationMode.AsString);
       end
       else
       begin
@@ -682,7 +679,7 @@ begin
   begin
     CdsRoute.Edit;
     CdsRouteRoutePreference.AsString :=
-      RoutePref2Desc(TRoutePreference(Hi(CdsRoutePointsRoutePref.AsInteger)), TTripList(ATripList).TripModel);
+      TTripFuncs.RoutePref2Desc(TRoutePreference(Hi(CdsRoutePointsRoutePref.AsInteger)), TTripList(ATripList).TripModel);
     CdsRoute.Post;
   end;
 
@@ -835,18 +832,18 @@ begin
         RtePtCalculationMode := RtePtViaPoint.Find('trp:CalculationMode');
         if (RtePtCalculationMode <> nil) then
         begin
-          RoutePref := TmRoutePreference.RoutePreference(RtePtCalculationMode.NodeValue, TProcessOptions(ProcessOptions).TripModel);
+          RoutePref := TRoutePrefFuncs.RoutePreference(RtePtCalculationMode.NodeValue, TProcessOptions(ProcessOptions).TripModel);
           AdvLevel := TAdvlevel.advNA;
           if (RoutePref in [TRoutePreference.rmAdventurous]) then
           begin
             RtePtAdvLevel := ExtensionsNode.Find('tm:AdventurousLevel');
             if (RtePtAdvLevel <> nil) then
-              AdvLevel := TmRoutePreference.AdvLevel(RtePtAdvLevel.NodeValue)
+              AdvLevel := TRoutePrefFuncs.AdvLevel(RtePtAdvLevel.NodeValue)
             else
             begin
               RtePtAdvLevel := RtePtViaPoint.Find('trp:AdventurousLevel');
               if (RtePtAdvLevel <> nil) then
-                AdvLevel := TmRoutePreference.AdvLevel(RtePtAdvLevel.NodeValue);
+                AdvLevel := TRoutePrefFuncs.AdvLevel(RtePtAdvLevel.NodeValue);
             end;
           end;
           CdsRoutePointsRoutePref.AsInteger := (Ord(RoutePref) shl 8) + Ord(AdvLevel);
@@ -1058,7 +1055,7 @@ begin
         // RoutePref
         RoutePref := TRoutePreference(Hi(CdsRoutePointsRoutePref.AsInteger));
         if (RoutePref <> TRoutePreference.rmNA) then
-          PointType.AddChild('trp:CalculationMode').NodeValue := Expl2GpxDesc(RoutePref)
+          PointType.AddChild('trp:CalculationMode').NodeValue := TTripFuncs.Expl2GpxDesc(RoutePref)
         else
           PointType.AddChild('trp:CalculationMode').NodeValue := CdsRouteRoutePreference.AsString;
         // AdventurousLevel
@@ -1256,12 +1253,12 @@ begin
     RESTRequest.params.AddItem('waypoints', Coords, TRESTRequestParameterKind.pkGETorPOST);
     if (GetRegistry(Reg_GeoApifyAvoid, '') <> '') then
       RESTRequest.params.AddItem('avoid', GetRegistry(Reg_GeoApifyAvoid, ''), TRESTRequestParameterKind.pkGETorPOST);
-    if (TmTransportationMode.TransPortMethod(CdsRouteTransportationMode.AsString) in [TTransportMode.tmDriving, TTransportMode.tmAutoMotive]) then
+    if (TTransportModeFuncs.TransPortMethod(CdsRouteTransportationMode.AsString) in [TTransportMode.tmDriving, TTransportMode.tmAutoMotive]) then
       RESTRequest.params.AddItem('mode', 'drive' , TRESTRequestParameterKind.pkGETorPOST)
     else
       RESTRequest.params.AddItem('mode', 'motorcycle' , TRESTRequestParameterKind.pkGETorPOST);
 
-    if (TmRoutePreference.RoutePreference(CdsRouteRoutePreference.AsString, TTripList(FTripList).TripModel) in [TRoutePreference.rmShorterDistance]) then
+    if (TRoutePrefFuncs.RoutePreference(CdsRouteRoutePreference.AsString, TTripList(FTripList).TripModel) in [TRoutePreference.rmShorterDistance]) then
       RESTRequest.params.AddItem('type', 'short' , TRESTRequestParameterKind.pkGETorPOST)
     else
       RESTRequest.params.AddItem('type', 'balanced' , TRESTRequestParameterKind.pkGETorPOST);

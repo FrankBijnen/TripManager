@@ -10,7 +10,6 @@ uses
   UnitGpxDefs, Vcl.Samples.Spin;
 
 type
-  TOnGetPreviewInfo = function(GPXFileObj: TObject; UpdateDb: boolean): integer of object;
 
   TFrmSelectGPX = class(TForm)
     LvTracks: TListView;
