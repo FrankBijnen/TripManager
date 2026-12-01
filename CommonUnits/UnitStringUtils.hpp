@@ -95,6 +95,7 @@ extern DELPHI_PACKAGE System::UnicodeString __fastcall EscapeFileName(System::Un
 extern DELPHI_PACKAGE System::UnicodeString __fastcall CombinePath(const System::UnicodeString APath, const System::UnicodeString AFile);
 extern DELPHI_PACKAGE bool __fastcall RemovePath(const System::UnicodeString ADir, const System::Word AFlags = (System::Word)(0x614), int Retries = 0x3);
 extern DELPHI_PACKAGE System::UnicodeString __fastcall GPX2HTMLColor(System::UnicodeString GPXColor);
+extern DELPHI_PACKAGE System::UnicodeString __fastcall Explore2GPXColor(int ExploreColor);
 extern DELPHI_PACKAGE System::Sysutils::TFormatSettings __fastcall GetLocaleSetting();
 extern DELPHI_PACKAGE System::UnicodeString __fastcall VerInfo(bool IncludeCompany = false);
 extern DELPHI_PACKAGE System::UnicodeString __fastcall UserAgent();
@@ -102,6 +103,11 @@ extern DELPHI_PACKAGE bool __fastcall SelectDirectory(const System::UnicodeStrin
 extern DELPHI_PACKAGE bool __fastcall SelectDirectoryOrFile(const System::UnicodeString ACaption, const System::WideString ARoot, System::UnicodeString &APath);
 extern DELPHI_PACKAGE TDynArrayType __fastcall DynArray(const int *ConstArray, const System::NativeInt ConstArray_High);
 extern DELPHI_PACKAGE void __fastcall CheckSurrogate(const System::UnicodeString AWideString);
+extern DELPHI_PACKAGE bool __fastcall ShiftPressed();
+extern DELPHI_PACKAGE bool __fastcall AltPressed();
+extern DELPHI_PACKAGE bool __fastcall CtrlPressed();
+extern DELPHI_PACKAGE bool __fastcall VKeyPressed(int AKey);
+extern DELPHI_PACKAGE System::UnicodeString __fastcall FormatHex(unsigned ACardinal);
 }	/* namespace Unitstringutils */
 #if !defined(DELPHIHEADER_NO_IMPLICIT_NAMESPACE_USE) && !defined(NO_USING_NAMESPACE_UNITSTRINGUTILS)
 using namespace Unitstringutils;
