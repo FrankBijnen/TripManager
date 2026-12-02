@@ -539,7 +539,7 @@ begin
 {$IFDEF FRAMEWORK_VCL}
   result := FrmSelectGPX.TrackSelectedColor(GPXName, GPXType);
 {$ELSE}
-  result := 'Blue';
+  result := ProcessOptions.TrackColor;
 {$ENDIF}
 end;
 

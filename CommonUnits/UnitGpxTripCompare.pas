@@ -557,7 +557,7 @@ begin
             break
           else
             continue;
-      	end;
+        end;
 
         if (GpxxRptNode = nil) then
         begin
