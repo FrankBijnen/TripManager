@@ -143,7 +143,7 @@ type
     KurvigerAvoidUnpaved: boolean;
 
     {$IFDEF TRIPOBJECTS}
-    TripModel: TTripModel;                    // XT1 and XT2
+    TripModel: TTripModel;                    // XT1, XT2 and XT3
     VehicleProfileGuid: string;               // XT2,XT3
     VehicleProfileHash: Cardinal;             // XT2,XT3
     VehicleId: integer;                       // XT2,XT3
@@ -151,20 +151,22 @@ type
     VehicleProfileName: string;               // XT2,XT3
     AvoidancesChangedTimeAtSave: Cardinal;    // XT2,XT3
     AllowGrouping: boolean;                   // XT1
-    TripOption: TTripOption;                  // XT1 and XT2
-    EnableTripOverview: boolean;              // XT1 and XT2
+    TripOption: TTripOption;                  // XT1, XT2 and XT3
+    EnableTripOverview: boolean;              // XT1, XT2 and XT3
+    DefTransportMode: TTransportMode;         // XT1, XT2 and XT3
+    DefCalculationMode: TRoutePreference;     // XT1, XT2 and XT3
     DefAdvLevel: TAdvlevel;                   // XT2,XT3
     AdvSetPrefRoads: boolean;                 // XT2,XT3  Only from EditRoutePrefs
     AdvInclPopular: boolean;                  // XT2,XT3
     AdvInclScenic: boolean;                   // XT2,XT3
     AdvInclHills: boolean;                    // XT2,XT3
-    DefRoadSpeed: integer;                    // XT1,XT2,XT3
+    DefRoadSpeed: integer;                    // XT1, XT2 and XT3
     RoadSpeedMap: array[0..11] of TIdentMapEntry;
     ExploreUUIDList: TStrings;                // XT2,XT3
 
     //GeoApify
-    GeoApifyMinDistTurn: double;              // XT1,XT2,XT3
-    GeoApifyColor: string;                    // XT1,XT2,XT3
+    GeoApifyMinDistTurn: double;              // XT1, XT2 and XT3
+    GeoApifyColor: string;                    // XT1, XT2 and XT3
     {$ENDIF}
 
     FOnSetFuncPrefs: TNotifyEvent;
@@ -339,6 +341,8 @@ begin
   RoadSpeedMap[10].Value := 25;  RoadSpeedMap[10].Name := '0B';
   RoadSpeedMap[11].Value := 15;  RoadSpeedMap[11].Name := '0C';
   DefRoadSpeed := 25;
+  DefTransportMode := TTransportMode.tmNa;
+  DefCalculationMode := TRoutePreference.rmNA;
   DefAdvLevel := TAdvlevel.advLevel1;
   AdvSetPrefRoads := false;
   AdvInclHills := true;

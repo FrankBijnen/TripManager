@@ -3023,15 +3023,26 @@ end;
 procedure TGPXFile.StripRtePt(const RtePtNode: TXmlVSNode);
 var
   ExtensionNode: TXmlVSNode;
+  ViaPointNode: TXmlVSNode;
+  CalculationModeNode: TXmlVSNode;
   RtePtExtensions: TXmlVSNode;
 begin
-//TODO Override CalculationMode
-//<trp:ViaPoint>
-//  <trp:CalculationMode>FasterTime</trp:CalculationMode>
-
   RtePtExtensions := RtePtNode.Find('extensions');
   if (RtePtExtensions = nil) then
     exit;
+
+  // Override CalculationMode
+  if (ProcessOptions.DefCalculationMode <> TRoutePreference.rmNA) then
+  begin
+    ViaPointNode := RtePtExtensions.Find('trp:ViaPoint');
+    if (ViaPointNode <> nil) then
+    begin
+      CalculationModeNode := ViaPointNode.Find('trp:CalculationMode');
+      if (CalculationModeNode <> nil) then
+        CalculationModeNode.NodeValue := TTripFuncs.RoutePref2Desc(ProcessOptions.DefCalculationMode, ProcessOptions.TripModel);
+    end;
+  end;
+
   ExtensionNode := RtePtExtensions.Find('gpxx:RoutePointExtension');
   if (ExtensionNode <> nil) then
     ExtensionNode.ChildNodes.DeleteRange(0, ExtensionNode.ChildNodes.Count);
@@ -3040,12 +3051,28 @@ end;
 procedure TGPXFile.StripRte(const RteNode: TXmlVSNode);
 var
   RtePtNode: TXmlVSNode;
+  ExtensionsNode: TXmlVSNode;
+  TripNode: TXmlVSNode;
+  TransportationModeNode: TXmlVSNode;
+  TransportMode: string;
   RtePts: TXmlVSNodeList;
 begin
-//TODO Override TransportationMode
-//<trp:Trip>
-//  <trp:TransportationMode>Motorcycling</trp:TransportationMode>
-//</trp:Trip>
+  // Override TransportationMode
+  if (ProcessOptions.DefTransportMode <> TTransportMode.tmNa) then
+  begin
+    IntToIdent(Ord(ProcessOptions.DefTransportMode), TransportMode, TransportModeMap);
+    ExtensionsNode := RteNode.Find('extensions');
+    if (ExtensionsNode <> nil) then
+    begin
+      TripNode := ExtensionsNode.Find('trp:Trip');
+      if (TripNode <> nil) then
+      begin
+        TransportationModeNode := TripNode.Find('trp:TransportationMode');
+        if (TransportationModeNode <> nil) then
+          TransportationModeNode.NodeValue := TransportMode;
+      end;
+    end;
+  end;
 
   RtePts := RteNode.FindNodes('rtept');
   if (RtePts = nil) then
@@ -3217,9 +3244,14 @@ begin
       end
       else
       begin
-        RtePtCalculationMode := RtePtViaPoint.Find('trp:CalculationMode');
-        if (RtePtCalculationMode <> nil) then
-          Location2Add.RoutePref := TRoutePrefFuncs.RoutePreference(RtePtCalculationMode.NodeValue, ProcessOptions.TripModel);
+        if (ProcessOptions.DefCalculationMode <> TRoutePreference.rmNA) then
+          Location2Add.RoutePref := ProcessOptions.DefCalculationMode
+        else
+        begin
+          RtePtCalculationMode := RtePtViaPoint.Find('trp:CalculationMode');
+          if (RtePtCalculationMode <> nil) then
+            Location2Add.RoutePref := TRoutePrefFuncs.RoutePreference(RtePtCalculationMode.NodeValue, ProcessOptions.TripModel);
+        end;
         if (Location2Add.RoutePref in [TRoutePreference.rmAdventurous]) then
         begin
           Location2Add.AdvLevel := TAdvlevel.advNA;
@@ -3349,30 +3381,40 @@ begin
 
     // Get TransportationMode
     TransportMode := '';
-    RteExtensions := RteNode.Find('extensions');
-    if (Assigned(RteExtensions)) then
+    if (ProcessOptions.DefTransportMode <> TTransportMode.tmNa) then // Override?
+      IntToIdent(Ord(ProcessOptions.DefTransportMode), TransportMode, TransportModeMap)
+    else
     begin
-      RteTrpPoint := RteExtensions.Find('trp:Trip');
-      if (Assigned(RteTrpPoint)) then
-        TransportMode := FindSubNodeValue(RteTrpPoint,'trp:TransportationMode');
+      RteExtensions := RteNode.Find('extensions');
+      if (Assigned(RteExtensions)) then
+      begin
+        RteTrpPoint := RteExtensions.Find('trp:Trip');
+        if (Assigned(RteTrpPoint)) then
+          TransportMode := FindSubNodeValue(RteTrpPoint,'trp:TransportationMode');
+      end;
     end;
 
     // Scan for CalculationMode
     CalculationMode := '';
-    for RtePtNode in RtePts do
+    if (ProcessOptions.DefCalculationMode <> TRoutePreference.rmNa) then  // Override?
+      CalculationMode := TTripFuncs.RoutePref2Desc(ProcessOptions.DefCalculationMode, ProcessOptions.TripModel)
+    else
     begin
-      RtePtExtensions := RtePtNode.Find('extensions');
-      if (RtePtExtensions = nil) then
-        continue;
-      RtePtViaPoint := RtePtExtensions.Find('trp:ViaPoint');
-      if (RtePtViaPoint <> nil) then
+      for RtePtNode in RtePts do
       begin
-        CalculationMode := FindSubNodeValue(RtePtViaPoint,'trp:CalculationMode');
-        if (CalculationMode <> '') then
-          break;
+        RtePtExtensions := RtePtNode.Find('extensions');
+        if (RtePtExtensions = nil) then
+          continue;
+        RtePtViaPoint := RtePtExtensions.Find('trp:ViaPoint');
+        if (RtePtViaPoint <> nil) then
+        begin
+          CalculationMode := FindSubNodeValue(RtePtViaPoint,'trp:CalculationMode');
+          if (CalculationMode <> '') then
+            break;
+        end;
       end;
     end;
-//TODO Override CalculationMode and TransportMode
+
     FTripList.CreateTemplate(TripName, CalculationMode, TransportMode);
 
     UpdateTemplate(TripName, RouteCnt, ParentTripId, RtePts);

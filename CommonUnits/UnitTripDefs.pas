@@ -65,11 +65,12 @@ type
                        advLevel3          = $02,
                        advLevel4          = $03,
                        advNA              = $ff);
-  TTransportMode    = (tmDriving          = 0,
-                       tmAutoMotive       = 1,
-                       tmPedestrian       = 2,
-                       tmMotorcycling     = 9,
-                       tmOffRoad          = 10);
+  TTransportMode    = (tmDriving          = $00,
+                       tmAutoMotive       = $01,
+                       tmPedestrian       = $02,
+                       tmMotorcycling     = $09,
+                       tmOffRoad          = $0a,
+                       tmNa               = $ff);
   TRoutePoint       = (rpVia              = 0,
                        rpShaping          = 1,
                        rpExtShaping       = 2);
@@ -198,6 +199,7 @@ type
   TRoutePrefFuncs = class
     class function RoutePreference(AValue: string; AModel: TTripmodel): TRoutePreference;
     class function AdvLevel(AValue: string): TAdvlevel;
+    class function ModelPickListAdvLevel(AModel: TTripmodel): string;
     class function ModelEditMode(AModel: TTripmodel): TItemEditMode;
     class function ModelPickList(AModel: TTripmodel): string;
   end;
@@ -1123,6 +1125,15 @@ begin
     result := TItemEditMode.emNone
   else
     result := TItemEditMode.emPickList;
+end;
+
+class function TRoutePrefFuncs.ModelPickListAdvLevel(AModel: TTripmodel): string;
+var
+  Index: integer;
+begin
+  result := '';
+  for Index := 1 to High(AdvLevelMap) do // Skip 1st element
+    result := result + AdvLevelMap[Index].Name + #10;
 end;
 
 class function TRoutePrefFuncs.ModelPickList(AModel: TTripmodel): string;
