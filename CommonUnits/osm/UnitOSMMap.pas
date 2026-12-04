@@ -3,11 +3,12 @@ unit UnitOSMMap;
 interface
 
 uses
-  System.Classes, System.SysUtils, System.Generics.Collections,
+  System.Classes,
+  System.SysUtils
   {$IFDEF VER350}
-  Winapi.WebView2,
+  , Winapi.WebView2
   {$ENDIF}
-  Vcl.Edge;
+  ;
 
 function CreateOSMMapHtml(const Home: string = ''): boolean; overload;
 function CreateOSMMapHtml(const Zoom: boolean; const Home: string = ''): boolean; overload;
@@ -63,13 +64,18 @@ type
 implementation
 
 uses
-  System.Variants, System.JSON, System.NetEncoding, System.Math, System.DateUtils, System.IOUtils,
-  Winapi.Windows, Vcl.Dialogs,
-  REST.Types, REST.Client, REST.Utils,
-{$IFDEF REGISTRYKEYS}
-  UnitRegistry,
+  System.JSON,
+  System.IOUtils,
+  System.Types
+{$IFDEF FRAMEWORK_VCL}
+  , Winapi.Windows, Vcl.Dialogs
+{$ELSE}
+  , FMX.Dialogs
 {$ENDIF}
-  UnitStringUtils;
+{$IFDEF REGISTRYKEYS}
+  , UnitRegistry
+{$ENDIF}
+  , UnitStringUtils;
 
 var
   Ol2Installed: boolean;
@@ -220,9 +226,7 @@ end;
 
 procedure TOSMHelper.WritePoints;
 var
-  F: TStringList;
-  Fs: TSearchRec;
-  Rc: integer;
+  ATrack, TrackPoints: string;
 begin
   Html.Add('function AddPoints() {');
   if (FHome <> '') then
@@ -233,24 +237,17 @@ begin
   if (FTrackPoints <> nil) then
   begin
     Html.AddStrings(FTrackPoints);
+    HasData := true;
   end
   else
   begin
-    Rc := System.SysUtils.FindFirst(GetTracksTmp, faAnyFile - faDirectory, Fs);
-    while (Rc = 0) do
+    for ATrack in TDirectory.GetFiles(ExtractFileDir(GetTracksTmp), ExtractFileName(GetTracksTmp)) do
     begin
-      F := TStringList.Create;
-      try
-        F.LoadFromFile(IncludeTrailingPathDelimiter(ExtractFileDir(GetTracksTmp)) + Fs.Name);
-        if (F.Count > 0) then
-        begin
-          HasData := true;
-          Html.AddStrings(F);
-        end;
-      finally
-        F.Free;
-      end;
-      Rc := System.SysUtils.FindNext(Fs);
+      TrackPoints := TFile.ReadAllText(ATrack);
+      if (TrackPoints = '') then
+        continue;
+      HasData := true;
+      Html.AddStrings(TrackPoints);
     end;
   end;
   Html.Add('}');

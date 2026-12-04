@@ -234,14 +234,14 @@ uses
   System.Generics.Defaults, System.Generics.Collections,
   Xml.VerySimple,
   Xml.XMLIntf,
+{$IFDEF OSMMAP}
+  UnitOSMMap,
+{$ENDIF}
 
 {$IFDEF FRAMEWORK_VCL}
   Winapi.Windows,
   Vcl.ComCtrls,
   Vcl.Dialogs,
-{$IFDEF OSMMAP}
-  UnitOSMMap,
-{$ENDIF}
 {$IFDEF TRIPOBJECTS}
   UnitModelConv,
 {$ENDIF}
@@ -2681,7 +2681,11 @@ var
 begin
 {$IFDEF OSMMAP}
   TrackStringList.Clear;
+{$IFDEF FRAMEWORK_VCL}
   DisplayColor := FrmSelectGpx.TrackSelectedColor(Track.Name, Track.Text);
+{$ELSE}
+  DisplayColor := ProcessOptions.TrackColor;
+{$ENDIF}
   if (DisplayColor = '') then
     exit;
 
@@ -3021,6 +3025,10 @@ var
   ExtensionNode: TXmlVSNode;
   RtePtExtensions: TXmlVSNode;
 begin
+//TODO Override CalculationMode
+//<trp:ViaPoint>
+//  <trp:CalculationMode>FasterTime</trp:CalculationMode>
+
   RtePtExtensions := RtePtNode.Find('extensions');
   if (RtePtExtensions = nil) then
     exit;
@@ -3034,6 +3042,11 @@ var
   RtePtNode: TXmlVSNode;
   RtePts: TXmlVSNodeList;
 begin
+//TODO Override TransportationMode
+//<trp:Trip>
+//  <trp:TransportationMode>Motorcycling</trp:TransportationMode>
+//</trp:Trip>
+
   RtePts := RteNode.FindNodes('rtept');
   if (RtePts = nil) then
     exit;
@@ -3359,6 +3372,7 @@ begin
           break;
       end;
     end;
+//TODO Override CalculationMode and TransportMode
     FTripList.CreateTemplate(TripName, CalculationMode, TransportMode);
 
     UpdateTemplate(TripName, RouteCnt, ParentTripId, RtePts);
