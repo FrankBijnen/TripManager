@@ -6603,13 +6603,16 @@ procedure TFrmTripManager.ProcessTrackLogs(var Msg: TMessage);
 var
   GPXFile: TGPXFile;
   CRWait, CRNormal: HCURSOR;
+  ProcessMsg: string;
 begin
   CRWait := LoadCursor(0, IDC_WAIT);
   CRNormal := SetCursor(CRWait);
   try
     GpxFile := TGPXFile.Create(TrackLogFiles[0], TrackLogDirectory, nil, nil);
     try
-      GPXFile.ProcessTrackLogs(TrackLogFiles, TrackLogDirectory, SbPostProcess);
+      ProcessMsg := GPXFile.ProcessTrackLogs(TrackLogFiles, TrackLogDirectory, SbPostProcess);
+      if (ProcessMsg <> '') then
+        ShowMessage(ProcessMsg);
     finally
       GpxFile.Free;
     end;

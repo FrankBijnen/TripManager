@@ -1,0 +1,12 @@
+adb devices
+adb kill-server
+adb tcpip
+adb connect 10.10.10.107
+adb logcat -c
+adb logcat gpxxfer:d *:s
+
+
+adb shell
+run-as com.embarcadero.GpxXfer
+cd files/Html
+ls -l

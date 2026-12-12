@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Replace 1234 and 5678 with your device's decimal VID and PID -->
+    <usb-device vendor-id="2334"/>
+</resources>
