@@ -25,6 +25,8 @@ uses
   UnitProcessOptions
 {$IFDEF FRAMEWORK_VCL}
   , UFrmSelectGpx
+{$ELSE}
+  , UnitLogCat
 {$ENDIF}
   ;
 
@@ -208,9 +210,9 @@ type
 {$ENDIF}
     procedure FixCurrentGPX;
     procedure AnalyzeGpx(AllGPXFiles: TGPXFiles = []);
-    procedure ProcessTrackLogs(const TempFiles: TGPXFiles;
-                               const OutDir: string;
-                               const AStatusBar: TObject = nil);
+    function ProcessTrackLogs(const TempFiles: TGPXFiles;
+                              const OutDir: string;
+                              const AStatusBar: TObject = nil): string;
     property SubClassList: TStringList read FSubClassList;
     property WayPointList: TXmlVSNodeList read FWayPointList;
     property RouteViaPointList: TXmlVSNodeList read FRouteViaPointList;
@@ -1805,11 +1807,11 @@ begin
   result := FormatDateTime('yyyy-mm-dd hh:nn:ss', ISO8601ToDate(Iso, false));
 end;
 
-procedure TGPXfile.ProcessTrackLogs(const TempFiles: TGPXFiles;
-                                    const OutDir: string;
-                                    const AStatusBar: TObject = nil);
+function TGPXfile.ProcessTrackLogs(const TempFiles: TGPXFiles;
+                                   const OutDir: string;
+                                   const AStatusBar: TObject = nil): string;
 
-procedure UpdateStatusBar(const Text0: string; const Text1: string = '');
+procedure UpdateStatus(const Text0: string; const Text1: string = '');
 begin
 {$IFDEF FRAMEWORK_VCL}
   if Assigned(AStatusBar) then
@@ -1820,6 +1822,8 @@ begin
         Panels[1].Text := Text1;
       Update;
     end;
+{$ELSE}
+  LogDebug(Text0, Text1);
 {$ENDIF}
 end;
 
@@ -1847,6 +1851,7 @@ begin
 {$IFDEF FRAMEWORK_VCL}
   CurCursor := GetCursor;
 {$ENDIF}
+  result := '';
   MinTimeAutoStop := TProcessOptions.GetMinTimeTrackPoints;
   Comparison :=
     function(const Left, Right: TTimedXmlVSNode): Integer
@@ -1854,7 +1859,7 @@ begin
       result := CompareStr(Left.FDateTime, Right.FDateTime);
     end;
 
-  UpdateStatusBar('Analyzing', Format('%d GPX Files', [Length(Tempfiles)]));
+  UpdateStatus('Analyzing', Format('%d GPX Files', [Length(Tempfiles)]));
 {$IFDEF FRAMEWORK_VCL}
   SetCursor(CurCursor);
 {$ENDIF}
@@ -1865,7 +1870,7 @@ begin
     Format('%s (+ %d more)', [ExtractFileName(Tempfiles[0]), Length(TempFiles) -1] ),
     'Use the Checkboxes to select tracks',
      '*', nil) then
-    exit;
+    exit('No track(s) selected');
 
 {$IFDEF FRAMEWORK_VCL}
   SetCursor(CurCursor);
@@ -1876,7 +1881,7 @@ begin
     try
       for Track in TracksProcessed do
       begin
-        UpdateStatusBar('Reading tracklog', Track.NodeValue);
+        UpdateStatus('Reading track', Track.Name);
         DisplayColor := TrackSelectedColor(Track.Name, Track.Text);
         for TrackPoint in Track.ChildNodes do
         begin
@@ -1901,19 +1906,16 @@ begin
     end;
 
     if (DayList.Count = 0) then
-    begin
-      ShowMessage('Selected GPX file(s) have no date/time');
-      exit;
-    end;
+      exit('Selected GPX file(s) have no date/time');
 
     for TrackDate in DayList.Keys do
     begin
-      UpdateStatusBar('Sorting track log for date', TrackDate);
+      UpdateStatus('Sorting track log for date', TrackDate);
 
       CurrentDayList := DayList[TrackDate];
       CurrentDayList.Sort(TComparer<TTimedXmlVSNode>.Construct(Comparison));
 
-      UpdateStatusBar('Writing track log for date');
+      UpdateStatus('Writing track log for date', TrackDate);
 
       TracksXml := TXmlVSDocument.Create;
       TracksXml.Options := [];
@@ -1950,6 +1952,7 @@ begin
           OutTrackPoint := OutTrackSeg.AddChild('trkpt');
           CloneNode(CurrentDayList[Index].FXmlNode, OutTrackPoint);
         end;
+
         OutFile := FOutDir +
                    'TrackLog_' +
                    TrackDate + '.gpx';
@@ -1959,7 +1962,7 @@ begin
       end;
 
     end;
-    UpdateStatusBar('Processing track logs finished.', ' ');
+    UpdateStatus('Processing track logs finished.', ' ');
   finally
     DayList.Free;
   end;
@@ -2634,7 +2637,7 @@ begin
       continue;
 
     if (UniqueTracks) and
-       (result.FindPos(Track.Name, Track.Text) > -1) then
+       (result.FindPos(Track.Name) > -1) then
         continue;
 
      result.Add(Track);
@@ -3522,6 +3525,8 @@ begin
 
 {$IFDEF FRAMEWORK_VCL}
     SetCursor(CrWait);
+{$ELSE}
+    LogDebug('PerformFunctions', 'AnalyzeGpx start');
 {$ENDIF}
     GpxFileObj.AnalyzeGpx;
 
@@ -3567,6 +3572,9 @@ begin
 {$ENDIF}
     end;
 
+{$IFNDEF FRAMEWORK_VCL}
+    LogDebug('PerformFunctions', 'AllFuncs start');
+{$ENDIF}
     for Func in AllFuncs  do
     begin
       GpxFileObj.FWayPointsProcessedList.Clear;
@@ -3598,6 +3606,9 @@ begin
       end;
     end;
 
+{$IFNDEF FRAMEWORK_VCL}
+    LogDebug('PerformFunctions', 'CreateRoutes start');
+{$ENDIF}
     // Process always last, removes a lot of nodes.
     for Func in AllFuncs  do
     begin
@@ -3610,6 +3621,8 @@ begin
     GpxFileObj.Free;
 {$IFDEF FRAMEWORK_VCL}
     SetCursor(CrNormal);
+{$ELSE}
+    LogDebug('PerformFunctions', 'End');
 {$ENDIF}
   end;
 end;

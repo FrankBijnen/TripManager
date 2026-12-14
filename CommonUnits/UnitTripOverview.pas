@@ -80,7 +80,7 @@ var
 begin
   Hour := Trunc(AValue / 60 / 60);
   Min := Trunc(AValue / 60);
-  MIn := Min - (Hour * 60);
+  Min := Min - (Hour * 60);
   result := Format('%d Hour %d Min.', [Hour, Min]);
   result := result + Format(' (%d Seconds)', [AValue]);
 end;

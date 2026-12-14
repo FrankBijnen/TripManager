@@ -1145,7 +1145,7 @@ begin
   LogPal.palVersion := $300;
   LogPal.palNumEntries := CntColPat;
   CopyMemory(@LogPal.palPalEntry, @ColPat[0], CntColPat * SizeOf(TPaletteEntry));
-  Bitmap.Palette := CreatePalette(pLogPalette(@LogPal)^);
+  result.Palette := CreatePalette(pLogPalette(@LogPal)^);
 
   ScanIndx := 0;
   for Indx := 0 to Height -1 do
