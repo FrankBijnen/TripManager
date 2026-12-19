@@ -23,7 +23,6 @@
 <%queries-child-elements%>
     </queries>
 
-
     <application
         android:debuggable="%debuggable%"
         android:hardwareAccelerated="%hardwareAccelerated%"
@@ -81,19 +80,54 @@
 
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
-
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
             <!-- Add this intent filter for USB -->
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>
-
-            <meta-data 
+            <meta-data
                 android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
                 android:resource="@xml/Device_Filter" />
 
         </activity>
+
+         <!-- Proxy Activity: Catches externals -->
+        <activity
+            android:name="com.TDBware.app.IntentProxyActivity"
+            android:exported="true"
+            android:noHistory="true"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.NoDisplay">
+<!-- -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/gpx+xml" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+<!-- -->
+
+<!-- Organic Maps -->
+<intent-filter>
+    <action android:name="android.intent.action.SEND" />
+    <category android:name="android.intent.category.DEFAULT" />
+    <data android:mimeType="application/gpx+xml" />
+    <data android:mimeType="application/xml" />
+    <data android:mimeType="text/xml" />
+    <data android:mimeType="application/octet-stream" />
+</intent-filter>
+<!-- -->
+        </activity>
+
 <%activity%>
 <%receivers%>
     </application>

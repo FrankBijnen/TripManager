@@ -3,11 +3,22 @@ unit UnitBmp;
 interface
 
 uses
-  WinApi.Windows, System.Classes, System.Types, System.SysUtils, Vcl.Graphics,
-  Vcl.Dialogs;
+  System.Classes, System.Types, System.SysUtils;
 
 type
 
+  // From Winapi.Windows
+  tagPALETTEENTRY = record
+    peRed: Byte;
+    peGreen: Byte;
+    peBlue: Byte;
+    peFlags: Byte;
+  end;
+  TPaletteEntry = tagPALETTEENTRY;
+  PPaletteEntry = ^TPaletteEntry;
+
+  // Bitmap file structure
+  // File header
   TBitmapFileHeader = packed record
     bmfIdentifier: array[0..1] of AnsiChar; // 'BM'
     bmfFileSize: dWord;
@@ -115,9 +126,7 @@ begin
     RowLength := (BitmapInfoHeader.biWidth * BitmapInfoHeader.biBitCount) div 8;
     SetLength(ScanLines, BitmapInfoHeader.biHeight * RowLength);
     for Index := BitmapInfoHeader.biHeight -1 downto 0 do
-    begin
       S.Read(ScanLines[Index * RowLength], RowLength);
-    end;
   finally
     S.Free;
   end;

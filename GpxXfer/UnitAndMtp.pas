@@ -34,6 +34,7 @@ type
 
   TFileInfo = class(TObject)
     ObjId: integer;
+    Path: string;
     Name: string;
     Modified: TDateTime;
     Created: TDateTime;
@@ -42,7 +43,10 @@ type
     IsNotSavedTrip: boolean;
     TripChecked: boolean;
     ShareFile: boolean;
-  constructor Create;
+    constructor Create; overload;
+    constructor Create(AFile: string); overload;
+    procedure Init;
+    procedure FromFile(AFile: string);
   end;
   TFileList = TObjectlist<TFileInfo>;
 
@@ -74,6 +78,7 @@ type
     FStorageIds: TJavaArray<Integer>;
     FStorageId: integer;
     FObjectId: integer;
+    FCurrentPath: string;
     FOpened: boolean;
     FOnDevOpened: TNotifyEvent;
     FOnDevNotOpened: TNotifyEvent;
@@ -106,8 +111,8 @@ type
     function LookupSubPath(SubPath: string): integer;
     function LookupPath(APath: string): boolean;
     function ImportFile(ASource: TFileInfo; ADestPath: string): boolean;
-    function DeleteFile(ASource: TFileInfo; ASourcePath: string): boolean;
-    function SendFile(ASource: TFileInfo; ASourcePath, ADestPath: string): boolean;
+    function DeleteFile(ASource: TFileInfo): boolean;
+    function SendFile(ASource: TFileInfo; ADestPath: string): boolean;
     function GetFileList(AFileList: TFileList; Mask: string = '*.*'): integer;
     property DeviceList: TDeviceList read FDeviceList;
     property DevIndex: integer read FDevIndex write SetDevIndex;
@@ -127,10 +132,10 @@ implementation
 
 uses
   System.Math,
-  System.IOUtils,
   System.Masks,
   System.Types,
   System.DateUtils,
+  System.IOUtils,
   FMX.Dialogs,
   UnitStringUtils,
   UnitGpxXferUtils,
@@ -147,6 +152,38 @@ begin
   TripChecked := false;
 end;
 
+constructor TFileInfo.Create(AFile: string);
+begin
+  Create;
+  FromFile(AFile);
+end;
+
+procedure TFileInfo.Init;
+begin
+  ShareFile := false;
+  TripChecked := false;
+  ObjId := -1;
+  TripName := '';
+  IsNotSavedTrip := true;
+
+  Path := '';
+  Name := '';
+  Created := Now;
+  Modified := Now;
+  Size := 0;
+end;
+
+procedure TFileInfo.FromFile(AFile: string);
+begin
+  Init;
+
+  Path := ExtractFilePath(AFile);
+  Name := ExtractFileName(AFile);
+  Created := TFile.GetCreationTime(Afile);
+  Modified := TFile.GetLastWriteTime(Afile);
+  Size := TFile.GetSize(Afile);
+end;
+
 constructor TMtpDevice.Create;
 begin
   inherited Create;
@@ -157,6 +194,7 @@ begin
   FSortColumn := 0;
   FUsbPermission := Format(ACTION_USB_PERMISSION, [JStringToString(TAndroidHelper.Context.getPackageName)]);
   FUSBPermissionDenied := false;
+  FCurrentPath := '';
   RegisterUsbReceiver;
   FFileComparison :=
     function(const Left, Right: TFileInfo): Integer
@@ -455,6 +493,7 @@ begin
   result := -1;
   if (FStorageId < 0) then
     exit;
+
   // 3. List root object handles (0 = all formats, -1 = root directory)
   ObjectHandles := FMtpDevice.getObjectHandles(FStorageId, 0, FObjectId);
   if (ObjectHandles = nil) then
@@ -486,6 +525,7 @@ begin
     if (CheckPermission(DevIndex) = false) then
       exit;
     SubDirs := [];
+    FCurrentPath := APath;
     CompletePath := APath;
     StorageId := NextField(CompletePath, PathDelim);
     FStorageId := LookupStorageId(StorageId);
@@ -535,6 +575,7 @@ begin
 
     AFile_Info := TFileInfo.Create;
     AFile_Info.ObjId := ObjectInfo.getObjectHandle;
+    AFile_Info.Path := FCurrentPath;
     AFile_Info.Name := JStringToString(ObjectInfo.getName);
     DtCreated := ObjectInfo.getDateCreated div 1000;
     AFile_Info.Created := UnixToDateTime(DtCreated, false);
@@ -571,13 +612,13 @@ begin
   end;
 end;
 
-function TMtpDevice.DeleteFile(ASource: TFileInfo; ASourcePath: string): boolean;
+function TMtpDevice.DeleteFile(ASource: TFileInfo): boolean;
 var
   AFileList: TFileList;
 begin
   LogDebug('DeleteFile', 'Start:' + ASource.Name);
   result := false;
-  if (LookupPath(ASourcePath)) then
+  if (LookupPath(ASource.Path)) then
   begin
     AFileList := TFileList.Create(true);
     try
@@ -590,7 +631,7 @@ begin
   LogDebug('DeleteFile', 'End:' + ASource.Name);
 end;
 
-function TMtpDevice.SendFile(ASource: TFileInfo; ASourcePath, ADestPath: string): boolean;
+function TMtpDevice.SendFile(ASource: TFileInfo; ADestPath: string): boolean;
 var
   AFileList: TFileList;
   Builder: JMtpObjectInfo_Builder;
@@ -618,6 +659,8 @@ begin
         Builder.setParent(FObjectId);
         Builder.setFormat(FMtpConst.FORMAT_UNDEFINED);
         Builder.setAssociationType(0);
+//TODO Test
+        Builder.setProtectionStatus(FMtpConst.PROTECTION_STATUS_NONE);
         Builder.setCompressedSize(ASource.Size);
         Builder.setDateCreated(DateTimeToUnix(ASource.Created, true) * 1000);
         Builder.setDateModified(DateTimeToUnix(Now, true) * 1000);
@@ -650,7 +693,7 @@ begin
           exit;
         end;
 
-        InFile := TJFile.JavaClass.init(StringToJString(TPath.Combine(ASourcePath, ASource.Name)));
+        InFile := TJFile.JavaClass.init(StringToJString(TPath.Combine(ASource.Path, ASource.Name)));
         InUri := TJnet_Uri.JavaClass.fromFile(InFile);
         LogDebug('SendFile', 'openFileDescriptor');
         PFD := TAndroidHelper.Context.getContentResolver.openFileDescriptor(InUri, StringToJString('r'));

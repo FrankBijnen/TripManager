@@ -5,13 +5,22 @@ interface
 
 uses
   System.Classes, System.Types, System.SysUtils, System.DateUtils, System.Generics.Collections,
+{$IFDEF FRAMEWORK_VCL}
   Vcl.Graphics,
+{$ENDIF}
+{$IFDEF FRAMEWORK_FMX}
+  FMX.Graphics,
+{$ENDIF}
   UnitBmp;
 
 const
   GpiName                     = 'my.gpi';
   GpiVersion: Word            = 0;
   DefTransparentColor: DWORD  = $00ff00ff;
+  DefAlphaTranspColor: DWORD  = $ffff00ff;
+  DefPalVersion               = $300;
+  DefTranspAlpha              = $00;
+  DefOpaqueAlpha              = $ff;
   GpiLargeSymbols             = '80x80';
   GpiMediumSymbols            = '48x48';
   GpiSmallSymbols             = '24x24';
@@ -23,6 +32,12 @@ const
   UnlExtension                = '.unl';
 
 type
+  TMaxLogPalette = record
+    palVersion: Word;
+    palNumEntries: Word;
+    palPalEntry: array [Byte] of TPaletteEntry;
+  end;
+
   TGPXString = UTF8String;
 
   TGPXWayPoint = class
@@ -201,7 +216,12 @@ type
     procedure Write(S: TBufferedFileStream);
     procedure Assign(MainRec: TMainRec);
     procedure Read(S: TBufferedFileStream; MainRec: TMainRec);
+{$IFDEF FRAMEWORK_VCL}
     function Bitmap: Vcl.Graphics.TBitMap;
+{$ENDIF}
+{$IFDEF FRAMEWORK_FMX}
+    function Bitmap: FMX.Graphics.TBitMap;
+{$ENDIF}
     function Size: integer;
   end;
 
@@ -442,16 +462,20 @@ implementation
 
 uses
   System.Math, System.WideStrUtils,
+{$IFDEF FRAMEWORK_VCL}
   Winapi.Windows,
   Vcl.Dialogs, Vcl.Imaging.pngimage,
+{$ENDIF}
+{$IFDEF FRAMEWORK_FMX}
+  System.UITypes,
+  FMX.Types,
+  FMX.Dialogs,
+{$ENDIF}
   UnitVerySimpleXml, UnitStringUtils;
 
 const
   GPI_Coord_Decimals = '%1.6f';
   GPI_Locale         = 'EN';
-
-var
-  FormatSettings: TFormatSettings;
 
 constructor TGPXWayPoint.Create;
 begin
@@ -608,7 +632,7 @@ var
   HCoord: Double;
 begin
   try
-    HCoord := StrToFloat(String(ACoord), FormatSettings);
+    HCoord := StrToFloat(String(ACoord), FloatFormatSettings);
     HCoord := HCoord * 4294967296 {2^32} / 360;
     result := round(HCoord);
   except
@@ -622,7 +646,7 @@ var
 begin
   try
     HCoord := SimpleRoundTo(ACoord / 4294967296 * 360, -6);
-    result := TGPXString(Format(GPI_Coord_Decimals, [HCoord], FormatSettings));
+    result := TGPXString(Format(GPI_Coord_Decimals, [HCoord], FloatFormatSettings));
   except
     result := '';
   end;
@@ -1131,6 +1155,7 @@ begin
   S.Read(ColPat[0], Length(ColPat));
 end;
 
+{$IFDEF FRAMEWORK_VCL}
 function TPoiBitmap.Bitmap: Vcl.Graphics.TBitMap;
 var
   ScanIndx, Indx: integer;
@@ -1142,18 +1167,75 @@ begin
   result := Vcl.Graphics.TBitmap.Create(Width, Height);
   result.PixelFormat := pf8bit;
 
-  LogPal.palVersion := $300;
+  LogPal.palVersion := DefPalVersion;
   LogPal.palNumEntries := CntColPat;
-  CopyMemory(@LogPal.palPalEntry, @ColPat[0], CntColPat * SizeOf(TPaletteEntry));
+  Move(ColPat[0], LogPal.palPalEntry, CntColPat * SizeOf(TPaletteEntry));
   result.Palette := CreatePalette(pLogPalette(@LogPal)^);
 
   ScanIndx := 0;
   for Indx := 0 to Height -1 do
   begin
-    CopyMemory(result.ScanLine[Indx], @ScanLines[ScanIndx], LineSize);
+    Move(ScanLines[ScanIndx], result.ScanLine[Indx]^, LineSize);
     Inc(ScanIndx, LineSize);
   end;
 end;
+{$ENDIF}
+
+{$IFDEF FRAMEWORK_FMX}
+function TPoiBitmap.Bitmap: FMX.Graphics.TBitMap;
+var
+  LineIndx, ColIndx, PixelIndex: integer;
+  LogPal: TMaxLogPalette;
+  BitmapData: TBitmapData;
+  CurPal: Byte;
+
+ // Misuse peFlags for Alpha
+  procedure ConvertPaletteToAlphaColors;
+  var
+    PalIndex: integer;
+    PalEntry: PPaletteEntry;
+  begin
+    for PalIndex := 0 to High(LogPal.palPalEntry) do
+    begin
+      PalEntry := @LogPal.palPalEntry[PalIndex];
+
+      PalEntry^.peFlags := PalEntry^.peRed;  // Save peRed in peFlags, will get set later
+      PalEntry^.peRed := PalEntry^.peBlue;
+      PalEntry^.peBlue := PalEntry^.peFlags;
+      PalEntry^.peFlags := DefOpaqueAlpha;
+      if (TAlphaColor(PalEntry^) = DefAlphaTranspColor) then
+        PalEntry^.peFlags := DefTranspAlpha;
+    end;
+  end;
+
+begin
+  if (BPP <> 8) then
+    exit(nil);
+
+  result := FMX.Graphics.TBitmap.Create(Width, Height);
+  result.Clear(DefAlphaTranspColor);
+
+  // Read the pallete table, and use it for AlphaColor
+  LogPal.palVersion := DefPalVersion; // Not used
+  LogPal.palNumEntries := CntColPat;
+  Move(ColPat[0], LogPal.palPalEntry, CntColPat * SizeOf(TPaletteEntry));
+
+  ConvertPaletteToAlphaColors;
+
+  result.Map(TMapAccess.Write, BitmapData);
+  PixelIndex := 0;
+  for LineIndx := 0 to Height -1 do
+  begin
+    for ColIndx := 0 to Width -1 do
+    begin
+      CurPal := ScanLines[PixelIndex];
+      Inc(PixelIndex);
+      BitmapData.SetPixel(ColIndx, LineIndx, TAlphaColor(LogPal.palPalEntry[CurPal]));
+    end;
+  end;
+  result.Unmap(BitmapData);
+end;
+{$ENDIF}
 
 function TPoiBitMap.Size: integer;
 begin
@@ -2039,8 +2121,13 @@ var
   Address: TAddress;
   Contact: TContact;
   Media: TMedia;
+{$IFDEF FRAMEWORK_VCL}
   BitMap: Vcl.Graphics.TBitmap;
   PNGImage: Vcl.Imaging.pngimage.TPngImage;
+{$ENDIF}
+{$IFDEF FRAMEWORK_FMX}
+  BitMap: FMX.Graphics.TBitmap;
+{$ENDIF}
   GPXWayPoint: TGPXWayPoint;
   CategoryList: TStringList;
   StartPos: int64;
@@ -2154,6 +2241,7 @@ begin
             PoiBitmap.Read(S, MainRec);
             if (ImageDir <> '') then
             begin
+{$IFDEF FRAMEWORK_VCL}
               Bitmap := PoiBitmap.Bitmap;
               try
                 PNGImage := TPngImage.Create;
@@ -2168,6 +2256,16 @@ begin
               finally
                 Bitmap.Free;
               end;
+{$ENDIF}
+{$IFDEF FRAMEWORK_FMX}
+              Bitmap := PoiBitmap.Bitmap;
+              try
+                Bitmap.SaveToFile(Format(IncludeTrailingPathDelimiter(ImageDir) + '%d_%d.png',
+                                         [PoiGroupData.Id, PoiBitmap.Id]));
+              finally
+                Bitmap.Free;
+              end;
+{$ENDIF}
             end;
             AddNonGpxWayPoint(UTF8string(Format('Bitmap: %d_%d', [PoiGroupData.Id, PoiBitmap.Id])));
             continue;
@@ -2334,8 +2432,5 @@ begin
     Xml.Free;
   end;
 end;
-
-initialization
-  FormatSettings := GetLocaleSetting;
 
 end.

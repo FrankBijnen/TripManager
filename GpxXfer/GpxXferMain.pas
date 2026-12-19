@@ -4,7 +4,8 @@ unit GpxXferMain;
 interface
 
 uses
-  System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
+  System.Messaging, System.SysUtils, System.Types, System.UITypes, System.Classes, System.Variants,
+  Androidapi.JNI.GraphicsContentViewText,
   FMX.Types, FMX.Graphics, FMX.Controls, FMX.Forms, FMX.Dialogs, FMX.TabControl, FMX.Platform,
   FMX.StdCtrls, FMX.Gestures, FMX.Controls.Presentation, System.Rtti, FMX.Grid.Style, FMX.Grid, FMX.ScrollBox, FMX.MultiView,
   UnitAndMtp, UnitAndGarmin, FMX.Memo.Types, FMX.Memo, System.Math.Vectors, FMX.Controls3D, FMX.Layers3D, System.ImageList, FMX.ImgList, FMX.Objects;
@@ -161,6 +162,8 @@ type
     DeviceInfoList: TStringList;
     FGarminDevice: TGarminDevice;
     IgnoreExplore: boolean;
+    IntentFileInfo: TFileInfo;
+    StartIntent: JIntent;
     procedure SetMultiViewHtmlDimensions;
     procedure OpenHtmlDir(Share: boolean = false);
     procedure SetupTemp;
@@ -183,6 +186,9 @@ type
     procedure HtmlFromTrip(Sender: TObject);
     procedure GpxFromTrackLog(Sender: TObject);
     function HandleAppEvent(AAppEvent: TApplicationEvent; AContext: TObject): Boolean;
+    procedure RegisterIntent(Enable: boolean);
+    function CheckIntent(Intent: JIntent): boolean;
+    procedure ReadIncomingEvent(const Sender: TObject; const M: TMessage);
   public
     { Public declarations }
   end;
@@ -191,7 +197,7 @@ var
   TabbedForm: TTabbedForm;
 
 const
-  DevScanInterval = 250;  // ms to wait
+  DevScanInterval = 2500;  // ms to wait for device
   //Subdirs in Tmp
   TmpTrips        = 'Trips';
   TmpRoutes       = 'Routes';
@@ -208,7 +214,15 @@ uses
   System.Masks,
   System.IOUtils,
   System.Threading,
+  System.StrUtils,
+  FMX.Platform.Android,
+  Androidapi.JNI.Embarcadero,
   Androidapi.JNI.Os,
+  Androidapi.Helpers,
+  Androidapi.JNI.Net,
+  Androidapi.JNI.JavaTypes,
+  Androidapi.JNIBridge,
+  Androidapi.JNI.App,
   Posix.Unistd,
   FMX.DialogService,
   UnitStringUtils,
@@ -244,6 +258,8 @@ procedure TTabbedForm.FormCreate(Sender: TObject);
 var
   AppEventSvc: IFMXApplicationEventService;
 begin
+  RegisterIntent(true);
+  IntentFileInfo := TFileInfo.Create;
   ToolBarLabel.Text := Application.Title;
   TabMain.TabIndex := 0;
   MultiConfig.Mode := TMultiViewMode.Drawer;
@@ -283,6 +299,8 @@ end;
 
 procedure TTabbedForm.FormDestroy(Sender: TObject);
 begin
+  RegisterIntent(false);
+
   FTripsList.Free;
   FGpxList.Free;
   FHtmlList.Free;
@@ -293,6 +311,7 @@ begin
   FGarminDevice.Free;
   SetProcessOptions.Free;
   DeviceInfoList.Free;
+  IntentFileInfo.Free;
 end;
 
 procedure TTabbedForm.FormResize(Sender: TObject);
@@ -594,22 +613,29 @@ begin
           end);
 
         DevCount := FMtpDevice.GetDevices;
+
+        TThread.Queue(nil,
+          procedure
+          begin
+            AGrid.RowCount := DevCount;
+            if (DevCount = 0) then
+            begin
+              ToolBarLabel.Text := Application.Title;
+              if (StartIntent <> nil) then
+              begin
+                ShowMessage('No Trips or GPX path enabled');
+                StartIntent := nil; // Skip the intent, when a device eventually connects.
+              end;
+            end
+            else
+              ToolBarLabel.Text := Format(StrOpening, [FmtpDevice.CurDevice.ProductName]);
+          end);
+
+        if (DevCount > 0) then
+          FMtpDevice.DevIndex := 0;
       finally
         System.TMonitor.Exit(FmtpDevice);
       end;
-
-      TThread.Queue(nil,
-        procedure
-        begin
-          AGrid.RowCount := DevCount;
-          if (DevCount = 0) then
-            ToolBarLabel.Text := Application.Title
-          else
-            ToolBarLabel.Text := Format(StrOpening, [FmtpDevice.CurDevice.ProductName]);
-        end);
-
-      if (DevCount > 0) then
-        FMtpDevice.DevIndex := 0;
     end);
 end;
 
@@ -681,30 +707,30 @@ begin
           if SetProcessOptions.SettingEnabled(FuncFilterWpts) then
             SplitFuncs := SplitFuncs + [CreateWayPoints];
           if (Length(SplitFuncs) = 0) then
-            FmtpDevice.SendFile(GpxFileInfo,
-                                TPath.GetSharedDownloadsPath, SetProcessOptions.GpxPath)
+          begin
+            FmtpDevice.SendFile(GpxFileInfo, SetProcessOptions.GpxPath);
+            SendGpxMsg := 'Loaded:' + #10 + GpxFileInfo.Name;
+          end
           else
           begin
             CreateEmptyDirectory(TempRoutesPath);
 
-            AGpx := TPath.Combine(TPath.GetSharedDownloadsPath, GpxFileInfo.Name, false);
+            AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
             logDebug('SendGpx', AGpx);
             TGPXFile.PerformFunctions(SplitFuncs, AGpx, nil, nil, IncludeTrailingPathDelimiter(TempRoutesPath));
             logDebug('SendGpx', 'SplitFuncs Done');
-            AFileInfo := TFileInfo.Create;
-            try
-              for AGpx in TDirectory.GetFiles(TempRoutesPath) do
-              begin
-                AFileInfo.Name := ExtractFileName(AGpx);
-                AFileInfo.Created := TFile.GetCreationTime(AGpx);
-                AFileInfo.Modified := TFile.GetLastWriteTime(AGpx);
-                AFileInfo.Size := TFile.GetSize(AGpx);
+            SendGpxMsg := 'Loaded:' + #10;
+            for AGpx in TDirectory.GetFiles(TempRoutesPath) do
+            begin
+              AFileInfo := TFileInfo.Create(AGpx);
+              try
                 try
-                  if (FmtpDevice.SendFile(AFileInfo, TempRoutesPath, SetProcessOptions.GpxPath) = false) then
+                  if (FmtpDevice.SendFile(AFileInfo, SetProcessOptions.GpxPath) = false) then
                   begin
                     SendGpxMsg := Format('Error sending %s', [AFileInfo.Name]);
                     break;
                   end;
+                  SendGpxMsg := SendGpxMsg + #10 + AFileInfo.Name;
                 except
                   on E:Exception do
                   begin
@@ -713,9 +739,9 @@ begin
                     break;
                   end;
                 end;
+              finally
+                AFileInfo.Free;
               end;
-            finally
-              AFileInfo.Free;
             end;
           end;
         finally
@@ -763,28 +789,27 @@ begin
               ToolBarLabel.Text := StrWorking;
             end);
 
+          AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
           CreateEmptyDirectory(TempRoutesPath);
-
-          AGpx := TPath.Combine(TPath.GetSharedDownloadsPath, FDownloadList[GridDownloads.Selected].Name, false);
+          TGPXFile.PerformFunctions([CreateTrips], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempRoutesPath));
           try
-            TGPXFile.PerformFunctions([CreateTrips], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempRoutesPath));
-            AFileInfo := TFileInfo.Create;
-            try
-              for ATrip in TDirectory.GetFiles(TempRoutesPath) do
-              begin
-                AFileInfo.Name := ExtractFileName(ATrip);
-                AFileInfo.Created := TFile.GetCreationTime(ATrip);
-                AFileInfo.Modified := TFile.GetLastWriteTime(ATrip);
-                AFileInfo.Size := TFile.GetSize(ATrip);
+            for ATrip in TDirectory.GetFiles(TempRoutesPath) do
+            begin
+              if (SendMsgTrip = '') then
+                SendMsgTrip := Format('Loaded from: %s%s', [ExtractFileName(AGpx), #10]);
+
+              AFileInfo := TFileInfo.Create(ATrip);
+              try
                 LogDebug('SendTrip', AFileInfo.Name);
-                if (FmtpDevice.SendFile(AFileInfo, TempRoutesPath, SetProcessOptions.TripsPath) = false) then
+                if (FmtpDevice.SendFile(AFileInfo, SetProcessOptions.TripsPath) = false) then
                 begin
                   SendMsgTrip := Format('Error sending %s', [AFileInfo.Name]);
                   break;
                 end;
+                SendMsgTrip := SendMsgTrip + AFileInfo.Name + #10;
+              finally
+                AFileInfo.Free;
               end;
-            finally
-              AFileInfo.Free;
             end;
           except
             on E:Exception do
@@ -799,6 +824,8 @@ begin
           begin
             TCustomButton(Sender).Enabled := true;
             ToolBarLabel.Text := Application.Title;
+            if (TabMain.TabIndex > 0) then
+              DoRefresh;
             if (SendMsgTrip <> '') then
               ShowMessage(SendMsgTrip);
           end);
@@ -863,7 +890,7 @@ procedure TTabbedForm.SpbDelGpxClick(Sender: TObject);
 begin
   if (GridGpx.Selected > -1) and
      (GridGpx.Selected < FGpxList.Count) then
-    FmtpDevice.DeleteFile(FGpxList[GridGpx.Selected], SetProcessOptions.GpxPath);
+    FmtpDevice.DeleteFile(FGpxList[GridGpx.Selected]);
   PopupGpx.IsOpen := false;
   DoRefresh;
 end;
@@ -881,7 +908,7 @@ begin
       ShowMessage(Format('Trip "%s" exists in Explore.db!%sDelete this trip on the Device.', [ATrip.TripName, #10]));
       exit;
     end;
-    FmtpDevice.DeleteFile(ATrip, SetProcessOptions.TripsPath);
+    FmtpDevice.DeleteFile(ATrip);
   end;
   DoRefresh;
 end;
@@ -906,7 +933,7 @@ begin
         begin
           Imported.AsBoolean := not Imported.AsBoolean;
           TmpTripList.SaveToFile(TPath.Combine([TempTripsPath, AFileInfo.Name], false));
-          FmtpDevice.SendFile(AFileInfo, TempTripsPath, SetProcessOptions.TripsPath);
+          FmtpDevice.SendFile(AFileInfo, SetProcessOptions.TripsPath);
         end;
       finally
         TmpTripList.Free;
@@ -1023,6 +1050,12 @@ begin
         FmtpDevice.ImportFile(FSqlList[0], TempDevicePath);
         FGarminDevice.ReadExplore(TPath.Combine([TempDevicePath, ExploreDb], false));
       end;
+    end;
+
+    if (StartIntent <> nil) then
+    begin
+      CheckIntent(StartIntent);
+      StartIntent := nil;
     end;
 
   finally
@@ -1392,11 +1425,7 @@ begin
           begin
             if (MatchesMask(AFile, Mask) = false) then
               continue;
-            AFileInfo := TFileInfo.Create;
-            AFileInfo.Name := ExtractFileName(AFile);
-            AFileInfo.Created := TFile.GetCreationTime(Afile);
-            AFileInfo.Modified := TFile.GetLastWriteTime(Afile);
-            AFileInfo.Size := TFile.GetSize(Afile);
+            AFileInfo := TFileInfo.Create(AFile);
             FDownloadList.Add(AFileInfo);
           end;
           FDownloadList.Sort(TComparer<TFileInfo>.Construct(FmtpDevice.FileComparison));
@@ -1488,14 +1517,20 @@ end;
 function TTabbedForm.HandleAppEvent(AAppEvent: TApplicationEvent; AContext: TObject): Boolean;
 begin
   case AAppEvent of
-    TApplicationEvent.BecameActive:
+    TApplicationEvent.FinishedLaunching:
     begin
-      if (TabMain.TabIndex = 0) then
+      LogDebug('Main', 'Finished launching');
+      if (Assigned(MainActivity.getIntent)) and
+         (EndsText('.View', JStringToString(MainActivity.getIntent.getAction)) or
+          EndsText('.Send', JStringToString(MainActivity.getIntent.getAction))) then
       begin
-        ScanTimer.Interval := DevScanInterval * 10;
-        LogDebug('Main', Format('BecameActive. Setting timer for %d ms', [ScanTimer.Interval]));
-        StartScanDevices;
+        StartIntent := MainActivity.getIntent;
+        LogDebug('Main', 'Has StartIntent');
       end;
+
+      ScanTimer.Interval := DevScanInterval;
+      LogDebug('Main', Format('Setting timer for %d ms', [ScanTimer.Interval]));
+      StartScanDevices;
     end;
     TApplicationEvent.WillTerminate:
       FmtpDevice.Free;
@@ -1516,6 +1551,111 @@ begin
   BtnFixTrip.Enabled := (TabMain.TabIndex = 3);
 
   BtnOpen.Enabled := (TabMain.TabIndex > 0);
+end;
+
+function TTabbedForm.CheckIntent(Intent: JIntent): boolean;
+const
+  BUFSIZE = $ffff;
+
+var
+  Parcelable: JParcelable;
+  Uri: Jnet_Uri;
+  IntentFileName: string;
+  InputStream: JInputStream;
+  OutputStream: TFileStream;
+  JavaBuffer: TJavaArray<Byte>;
+  Buffer: TBytes;
+  BytesRead: Integer;
+begin
+  result := false;
+
+  if (Assigned(Intent)) then
+  begin
+    if (FGarminDevice.TripsPathEnabled = false) and
+       (FGarminDevice.GpxPathEnabled = false) then
+    begin
+      ShowMessage('No Trips or GPX path enabled');
+      exit;
+    end;
+
+    if (EndsText('.View', JStringToString(Intent.getAction))) then
+      Uri := Intent.getData
+    else if (EndsText('.Send', JStringToString(Intent.getAction))) then
+    begin
+      Parcelable := Intent.getParcelableExtra(TJIntent.JavaClass.EXTRA_STREAM);
+      if (Parcelable <> nil) then
+        Uri := TJnet_Uri.Wrap((Parcelable as ILocalObject).GetObjectID);
+    end;
+
+    if (Uri = nil) then
+    begin
+      ShowMessage('No Uri available');
+      exit;
+    end;
+
+    IntentFileName := GetIncomingFileName(Uri);
+    LogDebug('CheckIntent', IntentFileName);
+    IntentFileName := TPath.Combine(TempPath, IntentFileName);
+
+    InputStream := MainActivity.getContentResolver.openInputStream(Uri);
+    if (InputStream = nil) then
+    begin
+      ShowMessage('No InputStream available');
+      exit;
+    end;
+
+    OutputStream := TFileStream.Create(IntentFileName, fmCreate);
+    try
+      JavaBuffer := TJavaArray<Byte>.Create(BUFSIZE);
+      SetLength(Buffer, BUFSIZE);
+      repeat
+        BytesRead := InputStream.read(JavaBuffer);
+        if BytesRead > 0 then
+        begin
+          Move(JavaBuffer.Data^, Buffer[0], BytesRead);
+          OutputStream.WriteBuffer(Buffer[0], BytesRead);
+        end;
+
+      until BytesRead = -1;
+    finally
+      OutputStream.Free;
+      InputStream.close;
+    end;
+
+    // Get info for Send
+    IntentFileInfo.FromFile(IntentFileName);
+
+    // To Trips
+    if (FGarminDevice.TripsPathEnabled) then
+      SendTrip(SpbSendTrip, IntentFileInfo);
+
+    // To GPX
+    if (FGarminDevice.GpxPathEnabled) then
+      SendGpx(SpbSendGpx, IntentFileInfo);
+    result := true;
+  end;
+end;
+
+procedure TTabbedForm.ReadIncomingEvent(const Sender: TObject; const M: TMessage);
+begin
+  LogDebug('Main', 'ReadIncomingEvent called');
+  if (M is TMessageReceivedNotification) then
+  begin
+    CheckIntent(TMessageReceivedNotification(M).Value);
+    StartIntent := nil;
+  end;
+end;
+
+procedure TTabbedForm.RegisterIntent(Enable: boolean);
+begin
+  if (Enable) then
+  begin
+    MainActivity.registerIntentAction(TJIntent.JavaClass.ACTION_VIEW);
+    MainActivity.registerIntentAction(TJIntent.JavaClass.ACTION_SEND);
+    TMessageManager.DefaultManager.SubscribeToMessage(TMessageReceivedNotification, ReadIncomingEvent);
+  end
+  else
+    TMessageManager.DefaultManager.Unsubscribe(TMessageReceivedNotification, ReadIncomingEvent);
 end;
 
 end.

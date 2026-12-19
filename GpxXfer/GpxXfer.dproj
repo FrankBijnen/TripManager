@@ -272,6 +272,12 @@
         <DCCReference Include="UnitAndGarmin.pas"/>
         <DCCReference Include="..\CommonUnits\UnitVehProfile.pas"/>
         <DCCReference Include="..\CommonUnits\osm\UnitOSMMap.pas"/>
+        <DCCReference Include="..\CommonUnits\UnitBmp.pas"/>
+        <DCCReference Include="..\CommonUnits\UnitGpi.pas"/>
+        <JavaReference Include="JavaProxy\IntentProxy.jar">
+            <Disabled/>
+            <ContainerId>ClassesdexFile64</ContainerId>
+        </JavaReference>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>

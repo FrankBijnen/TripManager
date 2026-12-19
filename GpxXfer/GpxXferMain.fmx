@@ -52350,7 +52350,7 @@ object TabbedForm: TTabbedForm
   end
   object ScanTimer: TTimer
     Enabled = False
-    Interval = 2000
+    Interval = 2500
     OnTimer = ScanTimerTimer
     Left = 240
     Top = 248

@@ -21,7 +21,9 @@ uses
   UnitTripOverview in '..\CommonUnits\UnitTripOverview.pas',
   UnitAndGarmin in 'UnitAndGarmin.pas',
   UnitVehProfile in '..\CommonUnits\UnitVehProfile.pas',
-  UnitOSMMap in '..\CommonUnits\osm\UnitOSMMap.pas';
+  UnitOSMMap in '..\CommonUnits\osm\UnitOSMMap.pas',
+  UnitBmp in '..\CommonUnits\UnitBmp.pas',
+  UnitGpi in '..\CommonUnits\UnitGpi.pas';
 
 {$R *.res}
 

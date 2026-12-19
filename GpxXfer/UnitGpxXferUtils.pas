@@ -2,6 +2,9 @@ unit UnitGpxXferUtils;
 
 interface
 
+uses
+  Androidapi.JNI.GraphicsContentViewText, Androidapi.JNI.Net;
+
 function NextField(var AString: string; const ADelimiter: string): string;
 function MkGuid(const HexGuid: string): string;
 procedure CreateEmptyDirectory(const DirPath: string);
@@ -9,6 +12,7 @@ procedure CheckPermissions;
 function MimeTypeFromFile(const ASourcePath: string): string;
 procedure OpenFileWithDefaultApp(const ASourcePath: string; const AMimeType: string = '');
 procedure ShareFile(const ASourcePath: string; const AMimeType: string = '');
+function GetIncomingFileName(const Uri: Jnet_Uri): string;
 
 const
   Booleans: array[boolean] of string = ('False', 'True');
@@ -27,8 +31,6 @@ uses
   Androidapi.JNI.Os,
   Androidapi.JNI.Support,
   Androidapi.JNI.Provider,
-  Androidapi.JNI.GraphicsContentViewText,
-  Androidapi.JNI.Net,
   Androidapi.JNI.App,
   Androidapi.JNI.JavaTypes,
   UnitLogCat;
@@ -140,6 +142,30 @@ begin
   Chooser := TJIntent.JavaClass.createChooser(Intent, StrToJCharSequence('Share ' + ExtractFilename(ASourcePath)));
   TAndroidHelper.Activity.startActivity(Chooser);
 end;
+
+function GetIncomingFileName(const Uri: Jnet_Uri): string;
+var
+  Cursor: JCursor;
+  NameIdx: Integer;
+begin
+  result := 'Temp.Gpx';
+  if (Uri = nil) then
+    exit;
+
+  Cursor := TAndroidHelper.ContentResolver.query(Uri, nil, nil, nil, nil);
+  if Cursor <> nil then
+  try
+    if Cursor.moveToFirst then
+    begin
+      NameIdx := Cursor.getColumnIndex(TJOpenableColumns.JavaClass.DISPLAY_NAME);
+      if (NameIdx <> -1) and (not Cursor.isNull(NameIdx)) then
+        result := JStringToString(Cursor.getString(NameIdx));
+    end;
+  finally
+    Cursor.close;
+  end;
+end;
+
 
 procedure CreateEmptyDirectory(const DirPath: string);
 begin
