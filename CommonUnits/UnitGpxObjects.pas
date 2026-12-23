@@ -1645,14 +1645,41 @@ begin
 end;
 
 function TGPXfile.WayPointNotProcessed(WayPoint: TXmlVSNode): boolean;
+const
+  MaxTries = 500;
 var
   WayPointName: string;
+  WayPointNode: TXmlVSNode;
+  SeqNo: integer;
 begin
   result := false;
-  WayPointName := WayPoint.Find('name').NodeValue;
-  if (FWayPointsProcessedList.IndexOf(WayPointName) <> -1) then
+
+  // Need a name node
+  WayPointNode := WayPoint.Find('name');
+  if (WayPointNode = nil) then
     exit;
+
+  // Temp name to scan with
+  WayPointName := WayPointNode.NodeValue;
+  SeqNo := 0;
+  while (FWayPointsProcessedList.IndexOf(WayPointName) > -1) and
+        (SeqNo < MaxTries) do
+  begin
+    Inc(SeqNo);
+    WayPointName := Format('%s_%d', [WayPointNode.NodeValue, SeqNo]);
+  end;
+
+  // Already MaxTries names
+  if (SeqNo >= MaxTries) then
+    exit;
+
+  // Add to list
   FWayPointsProcessedList.Add(WayPointName);
+
+  // Change Name in node
+  if (SeqNo > 0) then
+    WayPointNode.NodeValue := WayPointName;
+
   result := true;
 end;
 
