@@ -38,18 +38,27 @@ const
   GarminDeviceXML       = 'GarminDevice.xml';
 
   // Settings/Options
+  SettingsVersionKey    = '#Version';
+  SettingsVersionValue  = '0';
   NoChange              = 'No Change';
-  PrefMemoryCard        = 'Prefer Memory Card';
   PrefTripName          = 'Prefer Trip Name';
   PrefCreateDate        = 'Prefer Create Date';
-  FuncRecalc            = 'Force recalculation';
+
+  PrefGPXSDCard         = 'Prefer GPX SD Card';
+  PrefTrackColor        = 'Track color';
   FuncFilterStripRoutes = 'Filter & Strip routes';
   FuncFilterTracks      = 'Filter tracks';
   FuncFilterWpts        = 'Filter waypoints';
-  PrefTrackColor        = 'Track color';
+
+  FuncTripCreation      = 'Trip Creation';
   PrefTransportMode     = 'Transport mode';
   PrefCalculationMode   = 'Calculation mode';
   PrefAdventurousLevel  = 'Adventurous level';
+
+  PrefPOISDCard         = 'Prefer POI SD Card';
+  PrefPOISize           = 'POI sizes';
+  FuncPOIVias           = 'Include Via''s';
+  FuncPOIShapes         = 'Include Shaping''s';
 
 type
   TGarminDevice = class;
@@ -87,11 +96,13 @@ type
     ModelDescription: string;
     SerialNumber: string;
     GpxPath: string;
+    POIPath: string;
     AvoidancesChanged: cardinal;
     ExploreList: TStringList;
     VehicleProfile: TVehicleProfile;
     GpxPathEnabled: boolean;
     TripsPathEnabled: boolean;
+    POIPathEnabled: boolean;
     function GetDetails: string;
     constructor Create;
     destructor Destroy; override;
@@ -113,9 +124,14 @@ type
     FSettingsList: TStringList;
     FGarminDevice: TGarminDevice;
     procedure SetupSettings;
-    procedure AddDefaultSetting(Item, Default: string);
+    procedure AddDefaultSetting(Item: string; Default: string = '');
     procedure SetStorageId(AStorageId: string);
     procedure SetSystemId(ASystemId: string);
+    function GetCatSymbol: string;
+    function GetColors: string;
+    function GetTripOptions: string;
+    function GetPOISizes: string;
+    function GetFirstOption(AllOptions: string): string;
    public
     constructor Create(AGarminDevice: TGarminDevice);
     destructor Destroy; override;
@@ -123,14 +139,21 @@ type
     procedure SetDefaultPaths;
     procedure SaveSettings;
     function SettingEnabled(Item: string): boolean;
+    function POIEnabled: boolean;
     function SystemPath: string;
     function TripsPath: string;
     function GpxPath: string;
+    function POIPath: string;
     function GarminPath: string;
     function SqlLitePath: string;
+    function TripOption(ATripOption: string): TTripOption;
+    property TripOptions: string read GetTripOptions;
+    property PoiSizes: string read GetPOISizes;
+    property Colors: string read GetColors;
     property StorageId: string read FStorageId write SetStorageId;
     property SystemId: string read FSystemId write SetSystemId;
     property SettingsList: TStringList read FSettingsList;
+    property CatSymbol: string read GetCatSymbol;
   end;
 
 var
@@ -164,6 +187,8 @@ const
   DefSQLitePath                     = 'SQlite';
   DefTripsPath                      = 'Trips';
   DefGPXPath                        = 'GPX';
+  DefPOIPath                        = 'POI';
+  DefCustomPath                     = 'Custom';
   DefGarminPath                     = 'Garmin';
 
   // Device recognition constants. Names and part numbers
@@ -450,6 +475,7 @@ begin
   SoftwareVersion   := NotApplicable;
   SerialNumber      := NotApplicable;
   GpxPath           := DefGPXPath;
+  POIPath           := DefPOIPath;
   AvoidancesChanged := 0;
   ExploreList.Clear;
   VehicleProfile    := Default(TVehicleProfile);
@@ -468,6 +494,7 @@ begin
     Init(TGarminModel.Unknown);
     TripsPathEnabled := false;
     GpxPathEnabled   := false;
+    POIPathEnabled   := false;
   end;
 end;
 
@@ -531,7 +558,10 @@ begin
 
       // Get default GPX path
       if (Assigned(MassStorageNode)) then
+      begin
         GpxPath := GetPath(MassStorageNode, 'GPSData', 'InputToUnit', 'gpx');
+        POIPath := GetPath(MassStorageNode, 'CustomPOI', 'InputToUnit', 'gpi');
+      end;
     finally
       XmlDoc.Free;
     end;
@@ -550,7 +580,9 @@ begin
   Format('%s%s%s', ['Gpx path',           #9, SetProcessOptions.GpxPath]) + #10 +
   Format('%s%s%s', ['Gpx enabled',        #9, No_Yes[GpxPathEnabled]]) + #10 +
   Format('%s%s%s', ['Trips path',         #9, SetProcessOptions.TripsPath]) + #10 +
-  Format('%s%s%s', ['Trips enabled',      #9, No_Yes[TripsPathEnabled]]) + #10;
+  Format('%s%s%s', ['Trips enabled',      #9, No_Yes[TripsPathEnabled]]) + #10+
+  Format('%s%s%s', ['POI path',           #9, SetProcessOptions.POIPath]) + #10 +
+  Format('%s%s%s', ['POI enabled',        #9, No_Yes[POIPathEnabled]]) + #10;
   if (VehicleProfile.Valid) then
     result := result +
     Format('%s%s%s', ['Profile',            #9, VehicleProfile.Name]) + #10 +
@@ -762,13 +794,80 @@ begin
   FSystemId := ASystemId;
 end;
 
-procedure TSetProcessOptions.AddDefaultSetting(Item, Default: string);
+function TSetProcessOptions.GetCatSymbol: string;
+begin
+  result := 'Symbol';
+end;
+
+function TSetProcessOptions.GetTripOptions: string;
+begin
+  result :=
+    'Recalculation' + #10 +
+    'No recalculation' + #10 +
+    'Preserve track';
+end;
+
+function TSetProcessOptions.TripOption(ATripOption: string): TTripOption;
+var
+  TmpList: TStringList;
+begin
+  TmpList := TStringList.Create;
+  try
+    TmpList.Text := TripOptions;
+    Result := TTripOption(TmpList.IndexOf(ATripOption));
+  finally
+    TmpList.Free;
+  end;
+end;
+
+function TSetProcessOptions.GetPOISizes: string;
+begin
+  result :=
+    'No POI''s' + #10 +
+    '24x24' + #10 +
+    '48x48' + #10 +
+    '80x80';
+end;
+
+function TSetProcessOptions.GetFirstOption(AllOptions: string): string;
+var
+  Options: string;
+begin
+  Options := AllOptions;
+  result := NextField(Options, #10);
+end;
+
+function TSetProcessOptions.GetColors: string;
+begin
+  result :=
+    'Black' + #10 +
+    'Blue' + #10 +
+    'Cyan' + #10 +
+    'DarkBlue' + #10 +
+    'DarkCyan' + #10 +
+    'DarkGray' + #10 +
+    'DarkGreen' + #10 +
+    'DarkMagenta' + #10 +
+    'DarkRed' + #10 +
+    'DarkYellow' + #10 +
+    'Green' + #10 +
+    'LightGray' + #10 +
+    'Magenta' + #10 +
+    'Red' + #10 +
+    'Transparent' + #10 +
+    'White' + #10 +
+    'Yellow';
+end;
+
+procedure TSetProcessOptions.AddDefaultSetting(Item: string; Default: string = '');
 begin
   if (FSettingsList.IndexOfName(Item) < 0) then
     FSettingsList.AddPair(Item, Default);
 end;
 
 procedure TSetProcessOptions.SetupSettings;
+var
+  VersionIndex: integer;
 begin
   FSettingsPath := TPath.Combine([TPath.GetHomePath, 'Settings.ini'], false);
   FSettingsList := TStringList.Create;
@@ -776,27 +875,45 @@ begin
   if (FileExists(FSettingsPath)) then
     FSettingsList.LoadFromFile(FSettingsPath);
 
-  AddDefaultSetting(PrefMemoryCard,         'False');
+  // Delete version record, or clear all settings if the version does not match.
+  VersionIndex := FSettingsList.IndexOfName(SettingsVersionKey);
+  if (VersionIndex > -1) and
+     (FSettingsList.ValueFromIndex[VersionIndex] = SettingsVersionValue) then
+    FSettingsList.Delete(VersionIndex)
+  else
+    FSettingsList.Clear;
 
+  AddDefaultSetting('---Display options---');
   AddDefaultSetting(PrefTripName,           'False');
   AddDefaultSetting(PrefCreateDate,         'False');
 
-  AddDefaultSetting(FuncRecalc,             'True');
-
+  AddDefaultSetting('#1');
+  AddDefaultSetting('---GPX options---');
+  AddDefaultSetting(PrefGPXSDCard,          'False');
+  AddDefaultSetting(PrefTrackColor,         'DarkBlue');
   AddDefaultSetting(FuncFilterStripRoutes,  'False');
   AddDefaultSetting(FuncFilterTracks,       'False');
   AddDefaultSetting(FuncFilterWpts,         'False');
 
-  AddDefaultSetting(PrefTrackColor,         'DarkBlue');
+  AddDefaultSetting('#2');
+  AddDefaultSetting('---Trip options---');
+  AddDefaultSetting(FuncTripCreation,       GetFirstOption(TripOptions));
+  AddDefaultSetting(PrefTransportMode,      NoChange);
+  AddDefaultSetting(PrefCalculationMode,    NoChange);
+  AddDefaultSetting(PrefAdventurousLevel,   NoChange);
 
-  AddDefaultSetting(PrefTransportMode,       NoChange);
-  AddDefaultSetting(PrefCalculationMode,     NoChange);
-  AddDefaultSetting(PrefAdventurousLevel,    NoChange);
+  AddDefaultSetting('#3');
+  AddDefaultSetting('---POI options---');
+  AddDefaultSetting(PrefPOISDCard,          'False');
+  AddDefaultSetting(PrefPOISize,            GetFirstOption(PoiSizes));
+  AddDefaultSetting(FuncPOIVias,            'False');
+  AddDefaultSetting(FuncPOIShapes,          'False');
 end;
 
 procedure TSetProcessOptions.SaveSettings;
 begin
-  FSettingsList.SaveToFile(FSettingsPath);
+  LogDebug('TSetProcessOptions.SaveSettings', Format('%d', [FSettingsList.Count]) );
+  TFile.WriteAllText(FSettingsPath, FSettingsList.Text + SettingsVersionKey + #9 + SettingsVersionValue + #10);
 end;
 
 function TSetProcessOptions.SettingEnabled(Item: string): boolean;
@@ -804,13 +921,27 @@ begin
   result := SameText(SettingsList.Values[Item], 'True');
 end;
 
+function TSetProcessOptions.POIEnabled: boolean;
+begin
+  result := (SettingsList.Values[PrefPOISize] <> SetProcessOptions.GetFirstOption(SetProcessOptions.PoiSizes));
+end;
+
 function TSetProcessOptions.GpxPath: string;
 begin
-  if (SettingEnabled(PrefMemoryCard)) then
+  if (SettingEnabled(PrefGPXSDCard)) then
     result := TPath.Combine([CardStorage, DefGarminPath, DefGPXPath], false)
   else
     result := TPath.Combine([StorageId, FGarminDevice.GpxPath], false);
   LogDebug('TSetProcessOptions.GpxPath', result);
+end;
+
+function TSetProcessOptions.POIPath: string;
+begin
+  if (SettingEnabled(PrefPOISDCard)) then
+    result := TPath.Combine([CardStorage, DefGarminPath, DefPOIPath, DefCustomPath], false)
+  else
+    result := TPath.Combine([StorageId, FGarminDevice.POIPath, DefCustomPath], false);
+  LogDebug('TSetProcessOptions.POIPath', result);
 end;
 
 function TSetProcessOptions.SystemPath: string;
@@ -848,11 +979,8 @@ begin
 
     TripModel := TModelConv.Garmin2Trip(FGarminDevice.GarminModel);
     EnableTripOverview := false;
-    if (SettingEnabled(FuncRecalc)) then
-      TripOption := TTripOption.ttCalc
-    else
-      TripOption := TTripOption.ttNoCalc;
-
+    // Trip creation mode
+    TripOption := SetProcessOptions.TripOption(SettingsList.Values[FuncTripCreation]);
     // Set Track Color
     TrackColor := SettingsList.Values[PrefTrackColor];
 
@@ -872,6 +1000,12 @@ begin
     if (SettingsList.Values[PrefAdventurousLevel] <> NoChange) then
       DefAdvLevel := TRoutePrefFuncs.AdvLevel(SettingsList.Values[PrefAdventurousLevel]);
     ExploreUUIDList := FGarminDevice.ExploreList;
+
+    ProcessWayPtsFromRoute := POIEnabled;
+    ProcessWayPtsInGpi := ProcessWayPtsFromRoute;
+    ProcessViaPtsInGpi := ProcessWayPtsFromRoute and SettingEnabled(FuncPOIVias);
+    ProcessShapePtsInGpi := ProcessWayPtsFromRoute and SettingEnabled(FuncPOIShapes);
+    GPISymbolsDir := IncludeTrailingPathDelimiter(TPath.Combine(TPath.Combine([TPath.GetHomePath, 'Symbols', SettingsList.Values[PrefPOISize]], false)));
   end;
 end;
 

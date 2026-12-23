@@ -24,6 +24,7 @@
     </queries>
 
     <application
+        android:allowBackup="false"
         android:debuggable="%debuggable%"
         android:hardwareAccelerated="%hardwareAccelerated%"
         android:icon="%icon%"

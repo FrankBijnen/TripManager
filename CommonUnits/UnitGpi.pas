@@ -67,11 +67,13 @@ type
 // Only Output
     PoiId: integer;           // Taken from the PoiGroup
     PoiGroup: TGPXString;     // ""
+    InlinePng: string;
     ImageCnt: integer;        // Count of images in WayPoint. Zumo displays only the 1st
     SelStart: array[0..$12] of int64;
     SelLength: array[0..$12] of int64;
     constructor Create;
     destructor Destroy; override;
+    function SymbolCategory: string;
   end;
   TPOIList = TObjectlist<TGPXWayPoint>;
   TPOIGroupData = class(TPOIList)
@@ -445,7 +447,7 @@ type
     procedure WriteHeader(S: TBufferedFileStream);
     function CreatePOIGroup(Category: TGPXString): TPOIGroup;
     procedure WriteEnd(S: TBufferedFileStream);
-    procedure Read(S: TBufferedFileStream; APOIGroupList: TPOIGroupList; ImageDir: string = '');
+    procedure Read(S: TBufferedFileStream; APOIGroupList: TPOIGroupList);
     procedure SaveGpx(const GPXFile: string; const APOIGroupList: TPOIGroupList; const SymbolCat: string);
   end;
 
@@ -461,21 +463,31 @@ const HasPhone:   Word = $0001;
 implementation
 
 uses
-  System.Math, System.WideStrUtils,
+  System.Math,
+  System.WideStrUtils,
+  System.NetEncoding,
 {$IFDEF FRAMEWORK_VCL}
   Winapi.Windows,
-  Vcl.Dialogs, Vcl.Imaging.pngimage,
+  Vcl.Imaging.pngimage,
 {$ENDIF}
 {$IFDEF FRAMEWORK_FMX}
   System.UITypes,
   FMX.Types,
-  FMX.Dialogs,
 {$ENDIF}
   UnitVerySimpleXml, UnitStringUtils;
 
 const
   GPI_Coord_Decimals = '%1.6f';
   GPI_Locale         = 'EN';
+
+
+// Encode PNG stream to Base64 without line breaks
+function InlinePNG(AStream: TMemoryStream): string;
+begin
+   AStream.Position := 0;
+   result := TNetEncoding.Base64String.EncodeBytesToString(AStream.Memory, AStream.Size);
+   result := Format('data:image/png;base64,%s', [result]);
+end;
 
 constructor TGPXWayPoint.Create;
 begin
@@ -495,6 +507,16 @@ end;
 destructor TGPXWayPoint.Destroy;
 begin
   inherited;
+end;
+
+function TGPXWayPoint.SymbolCategory: string;
+begin
+  result := Format('Poi Symbol: %d ', [BitmapId]);
+  if (Category <> '') then
+    result := result + Format('Category: %s ', [Category]);
+  if (Speed <> 0) then
+    result := result + Format('Speed: %d ', [Speed]);
+  result := EscapeDQuote(result);
 end;
 
 constructor TGPXCategory.Create;
@@ -1077,10 +1099,11 @@ begin
                            ChangeFileExt(StringReplace(string(GPXBitMap.Bitmap), '/', '_', [rfReplaceAll]), '.bmp'));
     except on E:Exception do
       begin
-        ShowMessage(E.Message);
+        FreeAndNil(BitMapRd);
         exit;
       end;
     end;
+
     with BitMapRd, BitMapRd.BitmapInfoHeader do
     begin
       Height := biHeight;
@@ -2081,7 +2104,7 @@ begin
   Endx.Write(S);
 end;
 
-procedure TGPI.Read(S: TBufferedFileStream; APOIGroupList: TPOIGroupList; ImageDir: string = '');
+procedure TGPI.Read(S: TBufferedFileStream; APOIGroupList: TPOIGroupList);
 const
   PoiGroupCat = 'PoiGroup';
 
@@ -2128,7 +2151,9 @@ var
 {$IFDEF FRAMEWORK_FMX}
   BitMap: FMX.Graphics.TBitmap;
 {$ENDIF}
+  TmpPngStream: TMemoryStream;
   GPXWayPoint: TGPXWayPoint;
+  BitmapList: TStringList;
   CategoryList: TStringList;
   StartPos: int64;
 
@@ -2151,7 +2176,7 @@ var
     PoiGroupData.Add(NonGPXWayPoint);
   end;
 
-  procedure UpdateCategories;
+  procedure UpdateCategoriesBitmaps;
   var
     AGPXWayPoint: TGPXWayPoint;
   begin
@@ -2161,13 +2186,17 @@ var
       AGPXWayPoint.PoiGroup := TGPXString(CategoryList.Values[PoiGroupCat]);
       if (AGPXWayPoint.CategoryId > -1) then
         AGPXWayPoint.Category := TGPXString(CategoryList.Values[IntToStr(AGPXWayPoint.CategoryId)]);
+      AGPXWayPoint.InlinePng := BitmapList.Values[Format('%d_%d', [AGPXWayPoint.PoiId, AGPXWayPoint.BitmapId])];
     end;
     CategoryList.Clear;
+    BitmapList.Clear;
   end;
 
 begin
   ReadHeader(S);
   CategoryList := TStringList.Create;
+  BitmapList := TStringList.Create;
+  TmpPNGStream := TMemoryStream.Create;
   APOIGroupList.Clear;
   PoiGroupData := nil;
   GPXWayPoint := nil;
@@ -2239,33 +2268,26 @@ begin
         $05: // Bitmap
           begin
             PoiBitmap.Read(S, MainRec);
-            if (ImageDir <> '') then
-            begin
+            Bitmap := PoiBitmap.Bitmap;
+            try
 {$IFDEF FRAMEWORK_VCL}
-              Bitmap := PoiBitmap.Bitmap;
+              PNGImage := TPngImage.Create;
               try
-                PNGImage := TPngImage.Create;
-                try
-                  PNGImage.Assign(BitMap);
-                  PNGImage.TransparentColor := PoiBitmap.TranspCol;
-                  PNGImage.SaveToFile(Format(IncludeTrailingPathDelimiter(ImageDir) + '%d_%d.png',
-                                             [PoiGroupData.Id, PoiBitmap.Id]));
-                finally
-                  PNGImage.Free;
-                end;
+                PNGImage.Assign(BitMap);
+                PNGImage.TransparentColor := PoiBitmap.TranspCol;
+                TmpPngStream.Clear;
+                PNGImage.SaveToStream(TmpPngStream);
+                BitmapList.AddPair(Format('%d_%d', [PoiGroupData.Id, PoiBitmap.Id]), InlinePNG(TmpPngStream));
               finally
-                Bitmap.Free;
+                PNGImage.Free;
               end;
 {$ENDIF}
 {$IFDEF FRAMEWORK_FMX}
-              Bitmap := PoiBitmap.Bitmap;
-              try
-                Bitmap.SaveToFile(Format(IncludeTrailingPathDelimiter(ImageDir) + '%d_%d.png',
-                                         [PoiGroupData.Id, PoiBitmap.Id]));
-              finally
-                Bitmap.Free;
-              end;
+              Bitmap.SaveToStream(TmpPngStream);
+              BitmapList.AddPair(Format('%d_%d', [PoiGroupData.Id, PoiBitmap.Id]), InlinePNG(TmpPngStream));
 {$ENDIF}
+            finally
+              Bitmap.Free;
             end;
             AddNonGpxWayPoint(UTF8string(Format('Bitmap: %d_%d', [PoiGroupData.Id, PoiBitmap.Id])));
             continue;
@@ -2293,7 +2315,7 @@ begin
         $09: // PoiGroup
           begin
             if (Assigned(PoiGroupData)) then
-              UpdateCategories;
+              UpdateCategoriesBitmaps;
             PoiGroup.Read(S, MainRec, ExtraRec);
             PoiGroupData := TPOIGroupData.Create;
             PoiGroupData.SelStart := StartPos;
@@ -2325,7 +2347,7 @@ begin
             GPXWayPoint.HouseNbr := ConvertToUtf8(Address.HouseNbr, Header2.CodePage);
             continue;
           end;
-        $0c: // COntact
+        $0c: // Contact
           begin
             Contact.Read(S, MainRec, ExtraRec);
             GPXWayPoint.Phone := ConvertToUtf8(Contact.Phone, Header2.CodePage);
@@ -2370,10 +2392,12 @@ begin
     until (false);
 
     if (Assigned(PoiGroupData)) then
-      UpdateCategories;
+      UpdateCategoriesBitmaps;
 
   finally
     CategoryList.Free;
+    BitmapList.Free;
+    TmpPNGStream.Free;
   end;
 end;
 

@@ -2390,7 +2390,7 @@ begin
     end;
   except
     on E:Exception do
-      MessageDlg(e.Message, TMsgDlgType.mtError, [TMsgDlgBtn.mbOK], 0);
+      ShowMessage(E.Message);
   end;
 {$ENDIF}
 end;

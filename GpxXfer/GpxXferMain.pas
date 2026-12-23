@@ -39,12 +39,10 @@ type
     DownName: TColumn;
     DownDateTime: TDateTimeColumn;
     PnlDownload: TPanel;
-    SpbSendGpx: TSpeedButton;
     PnlGpx: TPanel;
     SpbDelGpx: TSpeedButton;
     PnlTrips: TPanel;
     SpbDelTrip: TSpeedButton;
-    SpbSendTrip: TSpeedButton;
     TripFix: TCheckColumn;
     SpbFixTrip: TSpeedButton;
     PnlDeviceInfo: TPanel;
@@ -87,7 +85,6 @@ type
     BtnPopupDownSendGpx: TButton;
     BtnPopupDownSendTrip: TButton;
     BtnPopupDownOpen: TButton;
-    DownAction: TStringColumn;
     PopupDown: TPopup;
     PnlPopupDown: TPanel;
     PopupGpx: TPopup;
@@ -95,13 +92,31 @@ type
     BtnPopupGpxDelete: TButton;
     BtnPopupGpxTracklog: TButton;
     BtnPopupGpxOpen: TButton;
-    ActionGpx: TStringColumn;
-    ActionTrip: TStringColumn;
     PopupTrips: TPopup;
     PnlPopupTrips: TPanel;
     BtnPopupTripsDelete: TButton;
     BtnPopupTripsFix: TButton;
     BtnPopupTripsOpen: TButton;
+    TabPOI: TTabItem;
+    PnlPOI: TPanel;
+    SpbDelPOI: TSpeedButton;
+    SpbOpenPOI: TSpeedButton;
+    GridPOI: TGrid;
+    POIName: TStringColumn;
+    POIDateTime: TDateTimeColumn;
+    RectSendTo: TRectangle;
+    Label1: TLabel;
+    SpbSendGpx: TSpeedButton;
+    SpbSendTrip: TSpeedButton;
+    SpbSendPOI: TSpeedButton;
+    BtnPopupDownSendPOI: TButton;
+    BtnSendPOI: TSpeedButton;
+    PopupPOI: TPopup;
+    PnlPopupPOI: TPanel;
+    BtnPopupDelete: TButton;
+    ButtonPopupOpen: TButton;
+    BtnDeletePOI: TSpeedButton;
+    Line5: TLine;
     procedure FormCreate(Sender: TObject);
     procedure GridDeviceGetValue(Sender: TObject; const ACol, ARow: Integer; var Value: TValue);
     procedure GridDeviceSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
@@ -138,24 +153,33 @@ type
     procedure FormResize(Sender: TObject);
     procedure SpbDeleteDownGpxClick(Sender: TObject);
     procedure SpbTrackLogGpxClick(Sender: TObject);
-    procedure GridDownloadsSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
     procedure GridDownloadsCellDblClick(const Column: TColumn; const Row: Integer);
-    procedure GridGpxSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
     procedure GridGpxCellDblClick(const Column: TColumn; const Row: Integer);
-    procedure GridTripsSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
     procedure GridTripsCellDblClick(const Column: TColumn; const Row: Integer);
     procedure GridHtmlCellDblClick(const Column: TColumn; const Row: Integer);
+    procedure SendPOIClick(Sender: TObject);
+    procedure GridPOICellDblClick(const Column: TColumn; const Row: Integer);
+    procedure GridPOIGetValue(Sender: TObject; const ACol, ARow: Integer; var Value: TValue);
+    procedure GridPOIHeaderClick(Column: TColumn);
+    procedure SpbDelPOIClick(Sender: TObject);
+    procedure SpbOpenPOIClick(Sender: TObject);
+    procedure MultiConfigHidden(Sender: TObject);
+    procedure MultiConfigStartShowing(Sender: TObject);
   private
     { Private declarations }
     TempPath: string;
     TempTripsPath: string;
     TempRoutesPath: string;
+    TempPOIPath: string;
     TempHtmlPath: string;
     TempDevicePath: string;
     FmtpDevice: TMtpDevice;
+    FTabsWidth: array of single;
+    FTabsWidthNeeded: single;
     FTripsList: TFileList;
     FSqlList: TFileList;
     FGpxList: TFileList;
+    FPOIList: TFileList;
     FHtmlList: TFileList;
     FDownloadList: TFileList;
     FGarminList: TFileList;
@@ -164,7 +188,9 @@ type
     IgnoreExplore: boolean;
     IntentFileInfo: TFileInfo;
     StartIntent: JIntent;
+    procedure SetupTabs;
     procedure SetMultiViewHtmlDimensions;
+    procedure ExtractSymbols;
     procedure OpenHtmlDir(Share: boolean = false);
     procedure SetupTemp;
     procedure GetDevices(AGrid: TGrid);
@@ -173,6 +199,7 @@ type
     procedure CheckTrip(ATrip: TFileInfo);
     procedure SendGpx(Sender: TObject; GpxFileInfo: TFileInfo);
     procedure SendTrip(Sender: TObject; GpxFileInfo: TFileInfo);
+    procedure SendPOI(Sender: TObject; GpxFileInfo: TFileInfo);
     procedure DoRefresh;
     procedure DeviceOpened(Sender: TObject);
     procedure DeviceNotOpened(Sender: TObject);
@@ -181,9 +208,11 @@ type
     procedure GetDownloads(AGrid: TGrid; Mask: string = '*.gpx');
     procedure GetGpxList(AGrid: TGrid);
     procedure GetTripsList(AGrid: TGrid);
+    procedure GetPOIList(AGrid: TGrid);
     procedure HtmlFromDownloads(Sender: TObject);
     procedure HtmlFromGPX(Sender: TObject);
     procedure HtmlFromTrip(Sender: TObject);
+    procedure HtmlFromPOI(Sender: TObject);
     procedure GpxFromTrackLog(Sender: TObject);
     function HandleAppEvent(AAppEvent: TApplicationEvent; AContext: TObject): Boolean;
     procedure RegisterIntent(Enable: boolean);
@@ -201,6 +230,7 @@ const
   //Subdirs in Tmp
   TmpTrips        = 'Trips';
   TmpRoutes       = 'Routes';
+  TmpPOIS         = 'POIS';
   TmpHtml         = 'Html';
   TmpDevice       = 'Device';
   StrWorking      = 'Working...';
@@ -215,6 +245,7 @@ uses
   System.IOUtils,
   System.Threading,
   System.StrUtils,
+  System.Zip,
   FMX.Platform.Android,
   Androidapi.JNI.Embarcadero,
   Androidapi.JNI.Os,
@@ -225,12 +256,15 @@ uses
   Androidapi.JNI.App,
   Posix.Unistd,
   FMX.DialogService,
+  FMX.BehaviorManager,
   UnitStringUtils,
   UnitGpxXferUtils,
   UnitGpxDefs,
   UnitGpxObjects,
   UnitTripDefs,
   UnitTripObjects,
+  UnitGpi,
+  UnitOSMMap,
   UnitProcessOptions,
   UnitLogCat;
 
@@ -246,6 +280,9 @@ begin
 
   TempRoutesPath :=  TPath.Combine([TempPath, TmpRoutes], false);
   CreateEmptyDirectory(TempRoutesPath);
+
+  TempPOIPath :=  TPath.Combine([TempPath, TmpPOIS], false);
+  CreateEmptyDirectory(TempPOIPath);
 
   TempHtmlPath :=  TPath.Combine([TPath.GetHomePath, TmpHtml], false);
   CreateEmptyDirectory(TempHtmlPath);
@@ -283,6 +320,10 @@ begin
   GridHtml.RowCount := 0;
   FTripsList := TFileList.Create(true);
   GridTrips.RowCount := 0;
+
+  FPOIList := TFileList.Create(true);
+  GridPOI.RowCount := 0;
+
   FGarminList := TFileList.Create(true);
   FSqlList := TFileList.Create(true);
   FDownloadList := TFileList.Create(true);
@@ -302,6 +343,7 @@ begin
   RegisterIntent(false);
 
   FTripsList.Free;
+  FPOIList.Free;
   FGpxList.Free;
   FHtmlList.Free;
   FGarminList.Free;
@@ -314,9 +356,41 @@ begin
   IntentFileInfo.Free;
 end;
 
+procedure TTabbedForm.SetupTabs;
+var
+  TabCnt: integer;
+begin
+  // Save designed widths
+  if (Length(FTabsWidth) <> TabMain.TabCount) then
+  begin
+    FTabsWidthNeeded := 5; // Margin
+    SetLength(FTabsWidth, TabMain.TabCount);
+    for TabCnt := 0 to TabMain.TabCount -1 do
+    begin
+      FTabsWidth[TabCnt] := TabMain.Tabs[TabCnt].Width;
+      FTabsWidthNeeded := FTabsWidthNeeded + TabMain.Tabs[TabCnt].Width;
+    end;
+  end;
+
+  // Enough room to allow FullSize?
+  if (FTabsWidthNeeded <= TabMain.Width) then
+    TabMain.FullSize := TBehaviorBoolean.True
+  else
+  begin
+    TabMain.FullSize := TBehaviorBoolean.False;
+    for TabCnt := 0 to TabMain.TabCount -1 do
+    begin
+      TabMain.Tabs[TabCnt].AutoSize := false;
+      TabMain.Tabs[TabCnt].Width := FTabsWidth[TabCnt];
+    end;
+  end;
+
+end;
+
 procedure TTabbedForm.FormResize(Sender: TObject);
 begin
   SetMultiViewHtmlDimensions;
+  SetupTabs;
 end;
 
 procedure TTabbedForm.FormShow(Sender: TObject);
@@ -385,12 +459,6 @@ begin
   DoRefresh;
 end;
 
-procedure TTabbedForm.GridDownloadsSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
-begin
-  if (ACol = TGrid(Sender).ColumnCount -1) then
-    PopupDown.IsOpen := true;
-end;
-
 procedure TTabbedForm.GridGpxCellDblClick(const Column: TColumn; const Row: Integer);
 begin
   PopupGpx.IsOpen := true;
@@ -415,12 +483,6 @@ begin
   end;
 end;
 
-procedure TTabbedForm.GridGpxSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
-begin
-  if (ACol = TGrid(Sender).ColumnCount -1) then
-    PopupGpx.IsOpen := true;
-end;
-
 procedure TTabbedForm.GridHtmlCellDblClick(const Column: TColumn; const Row: Integer);
 begin
   SpbShowOrShareHtmlClick(SpbShowOrShareHtml);
@@ -437,6 +499,36 @@ begin
   end;
 end;
 
+procedure TTabbedForm.GridPOICellDblClick(const Column: TColumn; const Row: Integer);
+begin
+  PopupPOI.IsOpen := true;
+end;
+
+procedure TTabbedForm.GridPOIGetValue(Sender: TObject; const ACol, ARow: Integer; var Value: TValue);
+begin
+  if Assigned(FPOIList) and
+     (ARow < FPOIList.Count) then
+  begin
+    case ACol of
+      0: Value := FPOIList[ARow].Name;
+      1:
+        begin
+          if SetProcessOptions.SettingEnabled(PrefCreateDate) then
+            Value := FPOIList[ARow].Created
+          else
+            Value := FPOIList[ARow].Modified;
+        end;
+      2: Value := '...';
+    end;
+  end;
+end;
+
+procedure TTabbedForm.GridPOIHeaderClick(Column: TColumn);
+begin
+  FmtpDevice.SortColumn := Column.Index -1;
+  DoRefresh;
+end;
+
 procedure TTabbedForm.GpxHeaderClick(Column: TColumn);
 begin
   FmtpDevice.SortColumn := Column.Index;
@@ -446,22 +538,31 @@ end;
 procedure TTabbedForm.GridSettingsGetValue(Sender: TObject; const ACol, ARow: Integer; var Value: TValue);
 var
   IsCheck: boolean;
+  IsSep: boolean;
+  IsHeading: boolean;
 begin
   if Assigned(SetProcessOptions.SettingsList) and
      (ARow < SetProcessOptions.SettingsList.Count) then
   begin
-    IsCheck :=
-      SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'true') or
-      SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'false');
-    GridSettings.Columns[2].ReadOnly := IsCheck;
-    GridSettings.Columns[1].ReadOnly := not IsCheck;
+    IsSep := StartsText('#', SetProcessOptions.SettingsList.KeyNames[ARow]);
+    IsHeading := StartsText('---', SetProcessOptions.SettingsList.KeyNames[ARow]);
+    IsCheck := SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'true') or
+               SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'false');
+
+    GridSettings.Columns[0].ReadOnly := true;
+    GridSettings.Columns[1].ReadOnly := IsSep or IsHeading or (IsCheck = false);
+    GridSettings.Columns[2].ReadOnly := IsSep or IsHeading or (IsCheck = true);
+    if (IsSep) then
+      exit;
 
     case ACol of
-      0: Value := SetProcessOptions.SettingsList.KeyNames[ARow];
-      1: if IsCheck then
-           Value := SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'true');
-      2: if (not IsCheck) then
-           Value := SetProcessOptions.SettingsList.ValueFromIndex[ARow];
+      0:  Value := SetProcessOptions.SettingsList.KeyNames[ARow];
+      1:  if (IsHeading = false) and
+            (IsCheck = true) then
+            Value := SameText(SetProcessOptions.SettingsList.ValueFromIndex[ARow], 'true');
+      2:  if (IsHeading = false) and
+            (IsCheck = false) then
+            Value := SetProcessOptions.SettingsList.ValueFromIndex[ARow];
     end;
   end;
 end;
@@ -470,45 +571,24 @@ procedure TTabbedForm.GridSettingsSelectCell(Sender: TObject; const ACol, ARow: 
 begin
   SettingValue.Items.Clear;
   // XT1, XT2 and XT3 share the same settings
-  if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefTrackColor)) then
-  begin
-     SettingValue.Items.Text :=
-      'Black' + #10 +
-      'Blue' + #10 +
-      'Cyan' + #10 +
-      'DarkBlue' + #10 +
-      'DarkCyan' + #10 +
-      'DarkGray' + #10 +
-      'DarkGreen' + #10 +
-      'DarkMagenta' + #10 +
-      'DarkRed' + #10 +
-      'DarkYellow' + #10 +
-      'Green' + #10 +
-      'LightGray' + #10 +
-      'Magenta' + #10 +
-      'Red' + #10 +
-      'Transparent' + #10 +
-      'White' + #10 +
-      'Yellow';
-  end
+  if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], FuncTripCreation)) then
+     SettingValue.Items.Text := SetProcessOptions.TripOptions
+  else if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefTrackColor)) then
+     SettingValue.Items.Text := SetProcessOptions.Colors
   else if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefTransportMode)) then
-  begin
     SettingValue.Items.Text :=
       UnitAndGarmin.NoChange + #10 +
-      TTransportModeFuncs.ModelPickList(TTripModel.XT);
-  end
+      TTransportModeFuncs.ModelPickList(TTripModel.XT)
   else if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefCalculationMode)) then
-  begin
     SettingValue.Items.Text :=
       UnitAndGarmin.NoChange + #10 +
-      TRoutePrefFuncs.ModelPickList(TTripModel.XT);
-  end
+      TRoutePrefFuncs.ModelPickList(TTripModel.XT)
   else if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefAdventurousLevel)) then
-  begin
     SettingValue.Items.Text :=
       UnitAndGarmin.NoChange + #10 +
-      TRoutePrefFuncs.ModelPickListAdvLevel(TTripModel.XT);
-  end;
+      TRoutePrefFuncs.ModelPickListAdvLevel(TTripModel.XT)
+  else if (Sametext(SetProcessOptions.SettingsList.KeyNames[ARow], PrefPOISize)) then
+     SettingValue.Items.Text := SetProcessOptions.PoiSizes;
 end;
 
 procedure TTabbedForm.GridSettingsSetValue(Sender: TObject; const ACol, ARow: Integer; const Value: TValue);
@@ -523,6 +603,7 @@ begin
        end;
     2: SetProcessOptions.SettingsList.ValueFromIndex[ARow] := Value.AsString;
   end;
+  MultiConfig.Tag := 1;
   SetProcessOptions.SaveSettings;
 end;
 
@@ -591,12 +672,6 @@ begin
   DoRefresh;
 end;
 
-procedure TTabbedForm.GridTripsSelectCell(Sender: TObject; const ACol, ARow: Integer; var CanSelect: Boolean);
-begin
-  if (ACol = TGrid(Sender).ColumnCount -1) then
-    PopupTrips.IsOpen := true;
-end;
-
 procedure TTabbedForm.GetDevices(AGrid: TGrid);
 begin
   TTask.Run(
@@ -661,6 +736,10 @@ begin
     3:  begin
           GridTrips.RowCount := 0;
           GetTripsList(GridTrips);
+        end;
+    4:  begin
+          GridPOI.RowCount := 0;
+          GetPOIList(GridPOI);
         end;
   end;
 end;
@@ -763,6 +842,7 @@ end;
 procedure TTabbedForm.SendGpxClick(Sender: TObject);
 begin
   MultiViewHamburger.HideMaster;
+  PopupDown.IsOpen := false;
   if (GridDownloads.Selected > -1) and
      (GridDownloads.Selected < FDownloadList.Count) then
     SendGpx(Sender, FDownloadList[GridDownloads.Selected]);
@@ -824,8 +904,6 @@ begin
           begin
             TCustomButton(Sender).Enabled := true;
             ToolBarLabel.Text := Application.Title;
-            if (TabMain.TabIndex > 0) then
-              DoRefresh;
             if (SendMsgTrip <> '') then
               ShowMessage(SendMsgTrip);
           end);
@@ -836,6 +914,7 @@ end;
 procedure TTabbedForm.SendTripClick(Sender: TObject);
 begin
   MultiViewHamburger.HideMaster;
+  PopupDown.IsOpen := false;
   if (GridDownloads.Selected > -1) and
      (GridDownloads.Selected < FDownloadList.Count) then
     SendTrip(Sender, FDownloadList[GridDownloads.Selected]);
@@ -895,6 +974,15 @@ begin
   DoRefresh;
 end;
 
+procedure TTabbedForm.SpbDelPOIClick(Sender: TObject);
+begin
+  if (GridPOI.Selected > -1) and
+     (GridPOI.Selected < FPOIList.Count) then
+    FmtpDevice.DeleteFile(FPOIList[GridPOI.Selected]);
+  PopupPOI.IsOpen := false;
+  DoRefresh;
+end;
+
 procedure TTabbedForm.SpbDelTripClick(Sender: TObject);
 var
   ATrip: TFileInfo;
@@ -910,6 +998,7 @@ begin
     end;
     FmtpDevice.DeleteFile(ATrip);
   end;
+  PopupTrips.IsOpen := false;
   DoRefresh;
 end;
 
@@ -933,6 +1022,7 @@ begin
         begin
           Imported.AsBoolean := not Imported.AsBoolean;
           TmpTripList.SaveToFile(TPath.Combine([TempTripsPath, AFileInfo.Name], false));
+          AFileInfo.Path := TempTripsPath;
           FmtpDevice.SendFile(AFileInfo, SetProcessOptions.TripsPath);
         end;
       finally
@@ -940,6 +1030,7 @@ begin
       end;
     end;
   end;
+  PopupTrips.IsOpen := false;
   DoRefresh;
 end;
 
@@ -955,14 +1046,22 @@ begin
   PopupGpx.IsOpen := false;
 end;
 
+procedure TTabbedForm.SpbOpenPOIClick(Sender: TObject);
+begin
+  HtmlFromPOI(Sender);
+  PopupPOI.IsOpen := false;
+end;
+
 procedure TTabbedForm.SpbOpenTripClick(Sender: TObject);
 begin
   HtmlFromTrip(Sender);
+  PopupTrips.IsOpen := false;
 end;
 
 procedure TTabbedForm.SpbTrackLogGpxClick(Sender: TObject);
 begin
   GpxFromTrackLog(Sender);
+  PopupGpx.IsOpen := false;
 end;
 
 procedure TTabbedForm.SpbDeleteDownGpxClick(Sender: TObject);
@@ -1009,14 +1108,26 @@ begin
   FGarminDevice.TripsPathEnabled := HasPermission and
                                     FmtpDevice.LookupPath(SetProcessOptions.TripsPath);
 
+  // POI OK?
+  FGarminDevice.POIPathEnabled := HasPermission and
+                                  FmtpDevice.LookupPath(SetProcessOptions.POIPath);
+
   TabTrips.Enabled := FGarminDevice.TripsPathEnabled;
   SpbSendTrip.Enabled := TabTrips.Enabled;
   BtnSendTrip.Enabled := TabTrips.Enabled;
   BtnPopupDownSendTrip.Enabled := TabTrips.Enabled;
+
   TabGpx.Enabled := FGarminDevice.GpxPathEnabled;
   SpbSendGpx.Enabled := TabGpx.Enabled;
   BtnSendGpx.Enabled := TabGpx.Enabled;
   BtnPopupDownSendGpx.Enabled := TabGpx.Enabled;
+  SpbTrackLogGpx.Enabled := TabGpx.Enabled;
+  BtnTrackLogGpx.Enabled := TabGpx.Enabled;
+
+  TabPOI.Enabled := FGarminDevice.POIPathEnabled and SetProcessOptions.POIEnabled;
+  SpbSendPOI.Enabled := TabPOI.Enabled;
+  BtnSendPOI.Enabled := TabPOI.Enabled;
+  BtnPopupDownSendPOI.Enabled := TabPOI.Enabled;
 
   try
     // Read GarminDevice.Xml in /Garmin
@@ -1109,21 +1220,45 @@ procedure TTabbedForm.DeviceClosed(Sender: TObject);
 begin
   TabTrips.Enabled := false;
   TabGpx.Enabled := false;
+
   FGpxList.Clear;
   GridGpx.RowCount := FGpxList.Count;
+
   FHtmlList.Clear;
   GridHtml.RowCount := FHtmlList.Count;
+
   FTripsList.Clear;
   GridTrips.RowCount := FTripsList.Count;
+
+  FPOIList.Clear;
+  GridPOI.RowCount := FPOIList.Count;
+
   FGarminDevice.Init;
   DeviceInfoList.Text := '';
   GridDeviceInfo.RowCount := 0;
+
   SpbSendGpx.Enabled := false;
   BtnSendGpx.Enabled := false;
   BtnPopupDownSendGpx.Enabled := false;
+  SpbTrackLogGpx.Enabled := false;
+  BtnTrackLogGpx.Enabled := false;
+
   SpbSendTrip.Enabled := false;
   BtnSendTrip.Enabled := false;
   BtnPopupDownSendTrip.Enabled := false;
+
+  SpbSendPOI.Enabled := false;
+  BtnSendPOI.Enabled := false;
+  BtnPopupDownSendPOI.Enabled := false;
+end;
+
+procedure TTabbedForm.SendPOIClick(Sender: TObject);
+begin
+  MultiViewHamburger.HideMaster;
+  PopupDown.IsOpen := false;
+  if (GridDownloads.Selected > -1) and
+     (GridDownloads.Selected < FDownloadList.Count) then
+    SendPOI(Sender, FDownloadList[GridDownloads.Selected]);
 end;
 
 procedure TTabbedForm.SpbShowOrShareHtmlClick(Sender: TObject);
@@ -1320,6 +1455,81 @@ begin
   end;
 end;
 
+procedure TTabbedForm.HtmlFromPOI(Sender: TObject);
+begin
+  if (GridPOI.Selected > -1) and
+     (GridPOI.Selected < FPOIList.Count) then
+  begin
+    TCustomButton(Sender).Enabled := false;
+
+    TTask.Run(
+      procedure
+      var
+        APOI: TFileInfo;
+        GPIRec: TGPI;
+        AStream: TBufferedFileStream;
+        AGPXWayPoint: TGPXWayPoint;
+        APOIGroupList: TPOIGroupList;
+        AGroupData: TPOIGroupData;
+        AHtml: string;
+        OsmTrack: TStringList;
+      begin
+        try
+          TThread.Queue(nil,
+            procedure
+            begin
+              ToolBarLabel.Text := StrWorking;
+            end);
+
+          System.TMonitor.Enter(FmtpDevice);
+          try
+            CreateEmptyDirectory(TempHtmlPath);
+
+            APOI := FPOIList[GridPOI.Selected];
+            if (FmtpDevice.ImportFile(APOI, TempPOIPath) = false) then
+              exit;
+
+            AStream := TBufferedFileStream.Create(TPath.Combine([TempPOIPath, APOI.Name], false), fmOpenRead);
+            OsmTrack := TStringList.Create;
+            APOIGroupList := TPOIGroupList.Create;
+            try
+              GPIRec.Read(AStream, APOIGroupList);
+              AHtml := TPath.Combine([TempHtmlPath, ChangeFileExt(APOI.Name, '.html')], false);
+              for AGroupData in APoiGroupList do
+              begin
+                for AGPXwayPoint in AGroupData do
+                begin
+                  if (AGPXwayPoint.Lat = '') or
+                     (AGPXwayPoint.Lon = '') then
+                    continue;
+                  OsmTrack.Add(Format('  AddPOI("%s", %s, %s, "%s", "%s");',
+                                      [EscapeDQuote(string(AGPXwayPoint.Name)),
+                                       AGPXwayPoint.Lat, AGPXwayPoint.Lon,
+                                       AGPXwayPoint.InlinePng,
+                                       AGPXwayPoint.SymbolCategory] ));
+                end;
+              end;
+              CreateOSMMapHtml(AHtml, OsmTrack);
+            finally
+              AStream.Free;
+              OsmTrack.Free;
+            end;
+          finally
+            System.TMonitor.Exit(FmtpDevice);
+          end;
+       finally
+          TThread.Queue(nil,
+            procedure
+            begin
+              TCustomButton(Sender).Enabled := true;
+              ToolBarLabel.Text := Application.Title;
+              OpenHtmlDir;
+            end);
+        end;
+      end);
+  end;
+end;
+
 procedure TTabbedForm.GpxFromTrackLog(Sender: TObject);
 begin
   if (GridGpx.Selected > -1) and
@@ -1385,6 +1595,7 @@ begin
       1: HtmlFromDownloads(Sender);
       2: HtmlFromGPX(Sender);
       3: HtmlFromTrip(Sender);
+      4: HtmlFromPOI(Sender);
     end;
   finally
     MultiViewHamburger.HideMaster;
@@ -1514,11 +1725,68 @@ begin
   end;
 end;
 
+procedure TTabbedForm.GetPOIList(AGrid: TGrid);
+begin
+  FPOIList.Clear;
+
+  if (Assigned(FmtpDevice)) and
+     (FmtpDevice.LookupPath(SetProcessOptions.POIPath)) then
+  begin
+    TTask.Run(
+      procedure
+      begin
+        try
+          System.TMonitor.Enter(FmtpDevice);
+          try
+            TThread.Queue(nil,
+              procedure
+              begin
+                ToolBarLabel.Text := StrWorking;
+              end);
+
+            FmtpDevice.GetFileList(FPOIList, '*.gpi');
+          finally
+            System.TMonitor.Exit(FmtpDevice);
+          end;
+        finally
+          TThread.Queue(nil,
+            procedure
+            begin
+              AGrid.RowCount := FPOIList.Count;
+              ToolBarLabel.Text := Application.Title;
+            end);
+        end;
+      end);
+  end;
+end;
+
+procedure TTabbedForm.ExtractSymbols;
+begin
+  TTask.Run(
+    procedure
+    var
+      ZipPath, DestDir: string;
+    begin
+      ZipPath := TPath.Combine([TPath.GetDocumentsPath, 'Symbols.zip'], false);
+      DestDir := TPath.Combine([TPath.GetDocumentsPath, 'Symbols'], false);
+
+      if (TFile.Exists(ZipPath)) and
+         (TDirectory.Exists(DestDir) = false) then
+      begin
+        TZipFile.ExtractZipFile(ZipPath, DestDir);
+        LogDebug('Main', 'Extracting Symbols Done');
+      end;
+
+    end);
+end;
+
 function TTabbedForm.HandleAppEvent(AAppEvent: TApplicationEvent; AContext: TObject): Boolean;
 begin
   case AAppEvent of
     TApplicationEvent.FinishedLaunching:
     begin
+      ExtractSymbols;
+
       LogDebug('Main', 'Finished launching');
       if (Assigned(MainActivity.getIntent)) and
          (EndsText('.View', JStringToString(MainActivity.getIntent.getAction)) or
@@ -1538,19 +1806,102 @@ begin
   Result := True;
 end;
 
+procedure TTabbedForm.MultiConfigHidden(Sender: TObject);
+begin
+  if (TMultiView(Sender).Tag <> 0) then
+  begin
+    DoRefresh;
+    TMultiView(Sender).Tag := 0;
+  end;
+end;
+
+procedure TTabbedForm.MultiConfigStartShowing(Sender: TObject);
+begin
+  TMultiView(Sender).Tag := 0;
+end;
+
 procedure TTabbedForm.MultiViewHamburgerStartShowing(Sender: TObject);
 begin
   BtnDeleteGpxDown.Enabled := (TabMain.TabIndex = 1);
   BtnSendGpx.Enabled := (TabMain.TabIndex = 1) and
                         TabGpx.Enabled;
   BtnSendTrip.Enabled := (TabMain.TabIndex = 1) and
-                         TabTrips.Enabled;;
+                         TabTrips.Enabled;
+  BtnSendPOI.Enabled := (TabMain.TabIndex = 1) and
+                         TabPOI.Enabled;
 
   BtnDeleteGpx.Enabled := (TabMain.TabIndex = 2);
+  BtnTrackLogGpx.Enabled := (TabMain.TabIndex = 2);
+
   BtnDeleteTrip.Enabled := (TabMain.TabIndex = 3);
   BtnFixTrip.Enabled := (TabMain.TabIndex = 3);
 
+  BtnDeletePOI.Enabled := (TabMain.TabIndex = 4);
+
   BtnOpen.Enabled := (TabMain.TabIndex > 0);
+end;
+
+procedure TTabbedForm.SendPOI(Sender: TObject; GpxFileInfo: TFileInfo);
+begin
+  TCustomButton(Sender).Enabled := false;
+
+  TTask.Run(
+    procedure
+    var
+      AFileInfo: TFileInfo;
+      AGpx, APOI: string;
+      SendMsgPOI: string;
+    begin
+      try
+        SendMsgPOI := '';
+        System.TMonitor.Enter(FmtpDevice);
+        try
+          TThread.Queue(nil,
+            procedure
+            begin
+              ToolBarLabel.Text := StrWorking;
+            end);
+
+          AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
+          CreateEmptyDirectory(TempPOIPath);
+          TGPXFile.PerformFunctions([CreatePOI], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempPOIPath));
+          try
+            for APOI in TDirectory.GetFiles(TempPOIPath) do
+            begin
+              if (SendMsgPOI = '') then
+                SendMsgPOI := Format('Loaded from: %s%s', [ExtractFileName(AGpx), #10]);
+
+              AFileInfo := TFileInfo.Create(APOI);
+              try
+                LogDebug('SendPOI', AFileInfo.Name);
+                if (FmtpDevice.SendFile(AFileInfo, SetProcessOptions.POIPath) = false) then
+                begin
+                  SendMsgPOI := Format('Error sending %s', [AFileInfo.Name]);
+                  break;
+                end;
+                SendMsgPOI := SendMsgPOI + AFileInfo.Name + #10;
+              finally
+                AFileInfo.Free;
+              end;
+            end;
+          except
+            on E:Exception do
+              SendMsgPOI := E.Message;
+          end;
+        finally
+          System.TMonitor.Exit(FmtpDevice);
+        end;
+      finally
+        TThread.Queue(nil,
+          procedure
+          begin
+            TCustomButton(Sender).Enabled := true;
+            ToolBarLabel.Text := Application.Title;
+            if (SendMsgPOI <> '') then
+              ShowMessage(SendMsgPOI);
+          end);
+      end;
+    end);
 end;
 
 function TTabbedForm.CheckIntent(Intent: JIntent): boolean;

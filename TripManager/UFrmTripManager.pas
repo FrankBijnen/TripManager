@@ -3321,7 +3321,6 @@ var
   OsmTrack: TStringList;
   GroupData: TPOIGroupData;
   AGPXwayPoint: TGPXWayPoint;
-  Category: string;
 begin
   if not Assigned(PoiGroupList) then
     exit;
@@ -3334,17 +3333,11 @@ begin
         if (AGPXwayPoint.Lat = '') or
            (AGPXwayPoint.Lon = '') then
           continue;
-        Category := Format('Poi Symbol: %d ', [AGPXwayPoint.BitmapId]);
-        if (AGPXwayPoint.Category <> '') then
-          Category := Category + Format('Category: %s ', [AGPXwayPoint.Category]);
-        if (AGPXwayPoint.Speed <> 0) then
-          Category := Category + Format('Speed: %d ', [AGPXwayPoint.Speed]);
-        Category := EscapeDQuote(Category);
-        OsmTrack.Add(Format('  AddPOI("%s", %s, %s, "./%d_%d.png", "%s");',
+        OsmTrack.Add(Format('  AddPOI("%s", %s, %s, "%s", "%s");',
                             [EscapeDQuote(string(AGPXwayPoint.Name)),
                              AGPXwayPoint.Lat, AGPXwayPoint.Lon,
-                             GroupData.Id, AGPXwayPoint.BitmapId,
-                             Category] ));
+                             AGPXwayPoint.InlinePng,
+                             AGPXwayPoint.SymbolCategory] ));
       end;
     end;
     DeleteCompareFiles;
@@ -4475,7 +4468,7 @@ var
 
     AddItem(6, 'Category', string(AGPXWayPoint.Category));
 
-    AddItem(4, 'Symbol (Temp path)', string(Format('%d_%d.png', [AGPXWayPoint.PoiId, AGPXWayPoint.BitmapId])));
+    AddItem(4, 'Symbol', string(Format('%d_%d.png', [AGPXWayPoint.PoiId, AGPXWayPoint.BitmapId])));
 
     if (AGPXWayPoint.Speed <> 0) then
       AddItem(3, 'Speed', Format('%d Km', [AGPXWayPoint.Speed]));
@@ -5977,7 +5970,7 @@ begin
     HexEditFile := FileName;
     try
       DeleteTempFiles(GetOSMTemp, '*.png');
-      GPIRec.Read(AStream, APOIGroupList, GetOSMTemp);
+      GPIRec.Read(AStream, APOIGroupList);
 
       RootNode := TvTrip.Items.AddObject(nil, ExtractFileName(FileName), APOIGroupList);
       TvTrip.ShowRoot := true;

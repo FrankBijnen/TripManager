@@ -658,8 +658,6 @@ begin
         Builder.setName(StringToJString(ASource.Name));
         Builder.setParent(FObjectId);
         Builder.setFormat(FMtpConst.FORMAT_UNDEFINED);
-        Builder.setAssociationType(0);
-//TODO Test
         Builder.setProtectionStatus(FMtpConst.PROTECTION_STATUS_NONE);
         Builder.setCompressedSize(ASource.Size);
         Builder.setDateCreated(DateTimeToUnix(ASource.Created, true) * 1000);
@@ -681,6 +679,8 @@ begin
         LogDebug('SendFile', Format('SendObjectId.Compressed Size: %d', [SendObjectId.getCompressedSize]));
         LogDebug('SendFile', Format('SendObjectId.Compressed Size Long: %d', [SendObjectId.getCompressedSizeLong]));
         LogDebug('SendFile', Format('SendObjectId.Format: 0x%s', [IntTohex(SendObjectId.getFormat, 8)]));
+        LogDebug('SendFile', Format('SendObjectId.Association: 0x%s', [IntTohex(SendObjectId.getAssociationType, 8)]));
+        LogDebug('SendFile', Format('SendObjectId.ProtectionStatus: 0x%s', [IntTohex(SendObjectId.getProtectionStatus, 8)]));
         LogDebug('SendFile', Format('SendObjectId.Date Created: 0x%s', [IntTohex(SendObjectId.getDateCreated, 16)]));
         LogDebug('SendFile', Format('SendObjectId.Date Modified: 0x%s', [IntTohex(SendObjectId.getDateModified, 16)]));
 
@@ -697,12 +697,13 @@ begin
         InUri := TJnet_Uri.JavaClass.fromFile(InFile);
         LogDebug('SendFile', 'openFileDescriptor');
         PFD := TAndroidHelper.Context.getContentResolver.openFileDescriptor(InUri, StringToJString('r'));
-        LogDebug('SendFile', 'openFileDescriptor done');
         if (PFD = nil) then
         begin
           LogDebug('SendFile', 'PFD is nil');
           exit;
         end;
+        LogDebug('SendFile', 'openFileDescriptor done');
+
         try
           LogDebug('SendFile', Format('sendObject Size:%d', [ASource.Size]));
           result := FMtpDevice.sendObject(NewObjectId.getObjectHandle, ASource.Size, PFD);
@@ -716,7 +717,10 @@ begin
     end;
   except
     on E:Exception do
+    begin
+      ShowMessage(E.Message);
       LogDebug('SendFile', E.Message);
+    end;
   end;
   if (result = false) then
     LogDebug('SendFile', 'Not OK:' + ASource.Name)
