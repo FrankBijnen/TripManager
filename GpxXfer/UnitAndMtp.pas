@@ -136,7 +136,6 @@ uses
   System.Types,
   System.DateUtils,
   System.IOUtils,
-  FMX.Dialogs,
   UnitStringUtils,
   UnitGpxXferUtils,
   UnitTripDefs,
@@ -303,21 +302,15 @@ begin
 
     UsbService := TAndroidHelper.Context.getSystemService(TJContext.JavaClass.USB_SERVICE);
     if (UsbService = nil) then
-    begin
-      ShowMessage('USB Service not available.');
-      exit;
-    end;
+      raise Exception.Create('USB Service not available.');
 
     FUsbManager := TJUsbManager.Wrap((UsbService as ILocalObject).GetObjectID);
     if (FUsbManager = nil) then
-    begin
-      ShowMessage('USB Manager not available.');
-      exit;
-    end;
+      raise Exception.Create('USB Manager not available.');
 
     DeviceList := FUsbManager.getDeviceList;
     if (DeviceList = nil) or
-     (DeviceList.isEmpty) then
+       (DeviceList.isEmpty) then
       exit;
 
     Iterator := DeviceList.values.iterator;
@@ -410,17 +403,11 @@ begin
   LogDebug('OpenDevice', 'Start');
   FConnection := JUsbDeviceConnection(FUsbManager.openDevice(CurDevice.UsbDevice));
   if (FConnection = nil) then
-  begin
-    ShowMessage('Failed to open USB connection.');
-    exit;
-  end;
+    raise Exception.Create('Failed to open USB connection.');
 
   FMtpDevice := TJMtpDevice.JavaClass.init(JUsbDevice(CurDevice.UsbDevice));
   if not FMtpDevice.open(FConnection) then
-  begin
-    ShowMessage('Device is not an MTP/PTP device or failed to open MTP session.');
-    exit;
-  end;
+    raise Exception.Create('Device is not an MTP/PTP device or failed to open MTP session.');
 
   LogDebug('OpenDevice', 'getDeviceInfo start');
   TmpDeviceInfo := FMtpDevice.getDeviceInfo;
@@ -651,7 +638,8 @@ begin
         if (GetFileList(AFileList, ASource.Name) > 0) then
         begin
           LogDebug('Delete existing object:', Format('%d', [AFileList[0].ObjId]));
-          FMtpDevice.deleteObject(AFileList[0].ObjId);
+          if not FMtpDevice.deleteObject(AFileList[0].ObjId) then
+            raise Exception.Create(Format('Could not delete existing object:%s%s', [#10, ASource.Name]));
         end;
         Builder := TJMtpObjectInfo_Builder.JavaClass.init;
         Builder.setStorageId(FStorageId);
@@ -718,8 +706,8 @@ begin
   except
     on E:Exception do
     begin
-      ShowMessage(E.Message);
       LogDebug('SendFile', E.Message);
+      raise;
     end;
   end;
   if (result = false) then

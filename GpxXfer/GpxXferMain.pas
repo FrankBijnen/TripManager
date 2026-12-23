@@ -216,6 +216,7 @@ type
     procedure GpxFromTrackLog(Sender: TObject);
     function HandleAppEvent(AAppEvent: TApplicationEvent; AContext: TObject): Boolean;
     procedure RegisterIntent(Enable: boolean);
+    procedure CheckPathsEnabled;
     function CheckIntent(Intent: JIntent): boolean;
     procedure ReadIncomingEvent(const Sender: TObject; const M: TMessage);
   public
@@ -255,7 +256,6 @@ uses
   Androidapi.JNIBridge,
   Androidapi.JNI.App,
   Posix.Unistd,
-  FMX.DialogService,
   FMX.BehaviorManager,
   UnitStringUtils,
   UnitGpxXferUtils,
@@ -678,6 +678,7 @@ begin
     procedure
     var
       DevCount: integer;
+      MsgDevices: string;
     begin
       System.TMonitor.Enter(FmtpDevice);
       try
@@ -687,20 +688,25 @@ begin
             ToolBarLabel.Text := StrWorking;
           end);
 
-        DevCount := FMtpDevice.GetDevices;
+        MsgDevices := '';
+        try
+          DevCount := FMtpDevice.GetDevices;
+        except
+          on E:Exception do MsgDevices := E.Message;
+        end;
 
         TThread.Queue(nil,
           procedure
           begin
             AGrid.RowCount := DevCount;
+            if (MsgDevices <> '') then
+              ShowMessage(MsgDevices);
             if (DevCount = 0) then
             begin
               ToolBarLabel.Text := Application.Title;
               if (StartIntent <> nil) then
-              begin
-                ShowMessage('No Trips or GPX path enabled');
-                StartIntent := nil; // Skip the intent, when a device eventually connects.
-              end;
+                ShowMessage('No device connected');
+              StartIntent := nil; // Skip the intent, when a device eventually connects.
             end
             else
               ToolBarLabel.Text := Format(StrOpening, [FmtpDevice.CurDevice.ProductName]);
@@ -869,10 +875,10 @@ begin
               ToolBarLabel.Text := StrWorking;
             end);
 
-          AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
-          CreateEmptyDirectory(TempRoutesPath);
-          TGPXFile.PerformFunctions([CreateTrips], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempRoutesPath));
           try
+            AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
+            CreateEmptyDirectory(TempRoutesPath);
+            TGPXFile.PerformFunctions([CreateTrips], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempRoutesPath));
             for ATrip in TDirectory.GetFiles(TempRoutesPath) do
             begin
               if (SendMsgTrip = '') then
@@ -992,10 +998,8 @@ begin
   begin
     ATrip := FTripsList[GridTrips.Selected];
     if (FGarminDevice.ExploreList.ContainsName(ATrip.TripName)) then
-    begin
-      ShowMessage(Format('Trip "%s" exists in Explore.db!%sDelete this trip on the Device.', [ATrip.TripName, #10]));
-      exit;
-    end;
+      raise Exception.Create(Format('Trip "%s" exists in Explore.db!%sDelete this trip on the Device.', [ATrip.TripName, #10]));
+
     FmtpDevice.DeleteFile(ATrip);
   end;
   PopupTrips.IsOpen := false;
@@ -1862,10 +1866,10 @@ begin
               ToolBarLabel.Text := StrWorking;
             end);
 
-          AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
-          CreateEmptyDirectory(TempPOIPath);
-          TGPXFile.PerformFunctions([CreatePOI], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempPOIPath));
           try
+            AGpx := TPath.Combine(GpxFileInfo.Path, GpxFileInfo.Name, false);
+            CreateEmptyDirectory(TempPOIPath);
+            TGPXFile.PerformFunctions([CreatePOI], AGpx, nil, nil, IncludeTrailingPathDelimiter(TempPOIPath));
             for APOI in TDirectory.GetFiles(TempPOIPath) do
             begin
               if (SendMsgPOI = '') then
@@ -1904,10 +1908,16 @@ begin
     end);
 end;
 
+procedure TTabbedForm.CheckPathsEnabled;
+begin
+  if (FGarminDevice.TripsPathEnabled = false) and
+     (FGarminDevice.GpxPathEnabled = false) then
+    raise Exception.Create('No Trips or GPX path enabled');
+end;
+
 function TTabbedForm.CheckIntent(Intent: JIntent): boolean;
 const
   BUFSIZE = $ffff;
-
 var
   Parcelable: JParcelable;
   Uri: Jnet_Uri;
@@ -1922,12 +1932,7 @@ begin
 
   if (Assigned(Intent)) then
   begin
-    if (FGarminDevice.TripsPathEnabled = false) and
-       (FGarminDevice.GpxPathEnabled = false) then
-    begin
-      ShowMessage('No Trips or GPX path enabled');
-      exit;
-    end;
+    CheckPathsEnabled;
 
     if (EndsText('.View', JStringToString(Intent.getAction))) then
       Uri := Intent.getData
@@ -1939,10 +1944,7 @@ begin
     end;
 
     if (Uri = nil) then
-    begin
-      ShowMessage('No Uri available');
-      exit;
-    end;
+      raise Exception.Create('No Uri available');
 
     IntentFileName := GetIncomingFileName(Uri);
     LogDebug('CheckIntent', IntentFileName);
@@ -1950,10 +1952,7 @@ begin
 
     InputStream := MainActivity.getContentResolver.openInputStream(Uri);
     if (InputStream = nil) then
-    begin
-      ShowMessage('No InputStream available');
-      exit;
-    end;
+      raise Exception.Create('No InputStream available');
 
     OutputStream := TFileStream.Create(IntentFileName, fmCreate);
     try

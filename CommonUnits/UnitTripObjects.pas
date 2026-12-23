@@ -1202,7 +1202,6 @@ uses
   Vcl.Dialogs,
 {$ELSE}
   System.RTLConsts,
-  Fmx.Dialogs,
 {$ENDIF}
   Xml.VerySimple,
 {$IFDEF OSMMAP}
@@ -4842,29 +4841,33 @@ begin
   if not TProcessOptions.SafeModel2Write(TripModel) then
     raise Exception.Create(Format(TRP_ERR_Not_Supported, [ModelDescription]));
 
-  mLocations := GetItem(TmLocations.GetKey) as TmLocations;
-
-  if (mLocations <> nil) and // No Locations, cant be too many...
-     (TProcessOptions.MaxViaPoints > 0) and
-     (mLocations.GetViaPointCount > TProcessOptions.MaxViaPoints) then
+  if (HasAllLinks[TripModel]) then
+  begin
+    mLocations := GetItem(TmLocations.GetKey) as TmLocations;
+    if (mLocations <> nil) and // No Locations, cant be too many...
+       (TProcessOptions.MaxViaPoints > 0) and
+       (mLocations.GetViaPointCount > TProcessOptions.MaxViaPoints) then
 {$IFDEF FRAMEWORK_VCL}
-    MessageDlg(Format(TRP_WRN_Too_Many_Points,
-                      [mLocations.GetViaPointCount, ExtractFileName(AFile)]),
-               TMsgDlgType.mtWarning, [TMsgDlgBtn.mbOK], 0);
+      MessageDlg(Format(TRP_WRN_Too_Many_Points,
+                        [mLocations.GetViaPointCount, ExtractFileName(AFile)]),
+                 TMsgDlgType.mtWarning, [TMsgDlgBtn.mbOK], 0);
 {$ELSE}
-    ShowMessage(Format(TRP_WRN_Too_Many_Points,
-                      [mLocations.GetViaPointCount, ExtractFileName(AFile)]));
+      raise Exception.Create(Format(TRP_WRN_Too_Many_Points,
+                                   [mLocations.GetViaPointCount, ExtractFileName(AFile)]));
 {$ENDIF}
+  end;
   AStream := TMemoryStream.Create;
   try
     try
       SaveToStream(AStream);
       AStream.SaveToFile(AFile);
+
+    //On Windows show the error and continue with next file. On Adroid just raise the error.
     except on E:exception do
 {$IFDEF FRAMEWORK_VCL}
       MessageDlg(E.Message, TMsgDlgType.mtError, [TMsgDlgBtn.mbOK], 0);
 {$ELSE}
-      ShowMessage(E.Message);
+      raise;
 {$ENDIF}
     end;
   finally
@@ -5700,7 +5703,7 @@ begin
     TTripModel.Nuvi2599_57:
       AddLocation_nuvi2599_57(Locations, Location2Add);
     else
-      raise exception.Create(TRP_ERR_Model_Not_Supp);
+      raise Exception.Create(TRP_ERR_Model_Not_Supp);
   end;
 end;
 
@@ -6809,7 +6812,7 @@ begin
     TTripModel.Nuvi2599_57:
       CreateTemplate_nuvi2599_57(TripName, CalculationMode, TransportMode);
     else
-      raise exception.Create(TRP_ERR_Model_Not_Supp);
+      raise Exception.Create(TRP_ERR_Model_Not_Supp);
   end;
 
   // Create dummy AllRoutes, and complete RoutePreferences

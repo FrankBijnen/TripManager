@@ -1,5 +1,4 @@
 unit UnitGpi;
-{$WARN SYMBOL_PLATFORM OFF}
 
 interface
 
@@ -833,10 +832,10 @@ begin
   MainRec.Read(S);
   S.Read(GrmRec, SizeOf(Grmrec));
   if (GrmRec <> 'GRMREC') then
-    raise exception.Create('GPI format not supported! GRMREC not on expected location.');
+    raise Exception.Create('GPI format not supported! GRMREC not on expected location.');
   S.Read(Version, SizeOf(Version));
   if (Version <> '00') then
-    raise exception.Create('GPI format not supported! Version must be ''00''.');
+    raise Exception.Create('GPI format not supported! Version must be ''00''.');
   S.Read(TimeStamp, SizeOf(TimeStamp));
   S.Read(Flag1, SizeOf(Flag1));
   S.Read(Flag2, SizeOf(Flag2));
@@ -874,7 +873,7 @@ begin
   MainRec.Read(S);
   S.Read(PoiRec, SizeOf(PoiRec));
   if (PoiRec <> 'POI') then
-    raise exception.Create('GPI format not supported! POI not on expected location.');
+    raise Exception.Create('GPI format not supported! POI not on expected location.');
   S.Read(Dummy, SizeOf(Dummy));
   S.Read(Version, SizeOf(Version));
   S.Read(CodePage, SizeOf(CodePage));

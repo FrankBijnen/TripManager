@@ -548,7 +548,7 @@ begin
 {$IFDEF REGISTRYKEYS}
   result := GetRegistry(Reg_MaxViaPoints_Key, Reg_MaxViaPoints_Val);
 {$ELSE}
-  result := 31;
+  result := 0;
 {$ENDIF}
 end;
 

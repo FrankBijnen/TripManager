@@ -70,10 +70,10 @@
     </Target>
     <Import Project="$(BDS)\Bin\CodeGear.Group.Targets" Condition="Exists('$(BDS)\Bin\CodeGear.Group.Targets')"/>
     <ItemGroup Condition="'$(BuildGroup)'=='Release'">
-        <BuildGroupProject Include="..\GpxXfer\GpxXfer.dproj">
-            <ProjectGuid>{399F33CB-E12B-4804-BAA0-F6E31262A9E7}</ProjectGuid>
+        <BuildGroupProject Include="hhcfix.dproj">
+            <ProjectGuid>{ACB9D082-F10D-4FB3-BB5F-BF7F53BAE07A}</ProjectGuid>
             <Configurations>Release</Configurations>
-            <Platforms>Android;Android64</Platforms>
+            <Platforms>Win32</Platforms>
             <Enabled>True</Enabled>
         </BuildGroupProject>
         <BuildGroupProject Include="ModelParams.dproj">
@@ -88,10 +88,10 @@
             <Platforms>Win32;Win64</Platforms>
             <Enabled>True</Enabled>
         </BuildGroupProject>
-        <BuildGroupProject Include="hhcfix.dproj">
-            <ProjectGuid>{ACB9D082-F10D-4FB3-BB5F-BF7F53BAE07A}</ProjectGuid>
+        <BuildGroupProject Include="..\GpxXfer\GpxXfer.dproj">
+            <ProjectGuid>{399F33CB-E12B-4804-BAA0-F6E31262A9E7}</ProjectGuid>
             <Configurations>Release</Configurations>
-            <Platforms>Win32</Platforms>
+            <Platforms>Android;Android64</Platforms>
             <Enabled>True</Enabled>
         </BuildGroupProject>
     </ItemGroup>

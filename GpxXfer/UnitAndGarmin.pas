@@ -168,7 +168,6 @@ uses
   System.IOUtils,
   System.StrUtils,
   Androidapi.Jni.Os,
-  FMX.dialogs,
   UnitVerySimpleXml,
   Xml.VerySimple,
   UnitGpxXferUtils,

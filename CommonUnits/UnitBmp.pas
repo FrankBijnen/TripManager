@@ -3,7 +3,9 @@ unit UnitBmp;
 interface
 
 uses
-  System.Classes, System.Types, System.SysUtils;
+  System.Classes,
+  System.Types,
+  System.SysUtils;
 
 type
 
@@ -79,7 +81,7 @@ var
   SaveRed: byte;
 begin
   if (not FileExists(ABitMap)) then
-    raise exception.Create(Format(BMP_ERR_Not_Found, [ABitMap]));
+    raise Exception.Create(Format(BMP_ERR_Not_Found, [ABitMap]));
 
   S := TBufferedFileStream.Create(ABitMap, fmOpenRead);
   try
@@ -87,7 +89,7 @@ begin
     BitmapFileHeader := Default(TBitmapFileHeader);
     S.Read(BitmapFileHeader.bmfIdentifier, SizeOf(BitmapFileHeader.bmfIdentifier));
     if (BitmapFileHeader.bmfIdentifier <> 'BM') then                                        // a bitmap file starts with the id 'BM'
-      raise exception.Create(Format(BMP_ERR_Not_Valid, [ABitMap]));
+      raise Exception.Create(Format(BMP_ERR_Not_Valid, [ABitMap]));
 
     S.Read(BitmapFileHeader.bmfFileSize,          SizeOf(BitmapFileHeader.bmfFileSize));
     S.Read(BitmapFileHeader.bmfReserved,          SizeOf(BitmapFileHeader.bmfReserved));
@@ -109,7 +111,7 @@ begin
 
     // get the color palette
     if (BitmapInfoHeader.biClrUsed <> 256) then
-      raise exception.Create(Format(BMP_ERR_Colors_256, [ABitMap]));
+      raise Exception.Create(Format(BMP_ERR_Colors_256, [ABitMap]));
 
     SetLength(ColPat, SizeOf(TPaletteEntry) * BitmapInfoHeader.biClrUsed);
     S.Read(ColPat[0], SizeOf(TPaletteEntry) * BitmapInfoHeader.biClrUsed);

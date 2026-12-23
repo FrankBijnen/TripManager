@@ -1,5 +1,4 @@
 unit UnitGPXObjects;
-{$WARN SYMBOL_PLATFORM OFF}
 
 interface
 
@@ -248,8 +247,6 @@ uses
   UnitModelConv,
 {$ENDIF}
   UnitRedirect,
-{$ELSE}
-  FMX.Dialogs,
 {$ENDIF}
   UnitStringUtils;
 
@@ -2388,9 +2385,14 @@ begin
     finally
       S.Free;
     end;
-  except
-    on E:Exception do
-      ShowMessage(E.Message);
+
+  //On Windows show the error and continue with next file. On Adroid just raise the error.
+  except on E:Exception do
+{$IFDEF FRAMEWORK_VCL}
+      MessageDlg(E.Message, TMsgDlgType.mtError, [TMsgDlgBtn.mbOK], 0);
+{$ELSE}
+      raise;
+{$ENDIF}
   end;
 {$ENDIF}
 end;

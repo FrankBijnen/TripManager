@@ -68,9 +68,7 @@ uses
   System.IOUtils,
   System.Types
 {$IFDEF FRAMEWORK_VCL}
-  , Winapi.Windows, Vcl.Dialogs
-{$ELSE}
-  , FMX.Dialogs
+  , Winapi.Windows
 {$ENDIF}
 {$IFDEF REGISTRYKEYS}
   , UnitRegistry
@@ -124,10 +122,10 @@ var
   ResStream: TResourceStream;
   Index: integer;
 begin
-  result := false;
   try
     ForceDirectories(IncludeTrailingPathDelimiter(GetOSMTemp) + 'img');
     ForceDirectories(IncludeTrailingPathDelimiter(GetOSMTemp) + 'theme\default\img');
+
     for Index := 0 to High(Ol2Files) do
     begin
       ResStream := TResourceStream.Create(hInstance, Ol2Files[Index, 0], RT_RCDATA);
@@ -138,8 +136,8 @@ begin
       end;
     end;
     result := true;
-  except on E:Exception do
-    ShowMessage(E.Message);
+  except
+    result := false;
   end;
 end;
 

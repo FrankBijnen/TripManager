@@ -26,7 +26,6 @@ uses
   System.IOUtils,
   System.Permissions,
   System.Masks,
-  FMX.Dialogs,
   Androidapi.Helpers,
   Androidapi.JNI.Os,
   Androidapi.JNI.Support,
