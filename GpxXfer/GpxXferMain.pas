@@ -1224,6 +1224,7 @@ procedure TTabbedForm.DeviceClosed(Sender: TObject);
 begin
   TabTrips.Enabled := false;
   TabGpx.Enabled := false;
+  TabPOI.Enabled := false;
 
   FGpxList.Clear;
   GridGpx.RowCount := FGpxList.Count;
