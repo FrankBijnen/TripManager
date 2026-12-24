@@ -1982,6 +1982,11 @@ begin
     // To GPX
     if (FGarminDevice.GpxPathEnabled) then
       SendGpx(SpbSendGpx, IntentFileInfo);
+
+    // To POI
+    if (FGarminDevice.POIPathEnabled) and (SetProcessOptions.POIEnabled) then
+      SendPOI(SpbSendPOI, IntentFileInfo);
+
     result := true;
   end;
 end;

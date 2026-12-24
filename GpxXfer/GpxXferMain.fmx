@@ -113,7 +113,7 @@ object TabbedForm: TTabbedForm
           Header = 'Manufacturer'
           HeaderSettings.TextSettings.WordWrap = False
           ReadOnly = True
-          Size.Width = 103.000000000000000000
+          Size.Width = 125.000000000000000000
         end
         object DevModel: TColumn
           Header = 'Model'
@@ -299,8 +299,8 @@ object TabbedForm: TTabbedForm
         OnGetValue = GridDownloadsGetValue
         OnResized = GridResized
         OnCellDblClick = GridDownloadsCellDblClick
-        Viewport.Width = 422.000000000000000000
-        Viewport.Height = 411.000000000000000000
+        Viewport.Width = 414.000000000000000000
+        Viewport.Height = 379.000000000000000000
         object DownName: TColumn
           Header = 'Name'
           HeaderSettings.TextSettings.WordWrap = False
@@ -390,8 +390,8 @@ object TabbedForm: TTabbedForm
         OnGetValue = GridGpxGetValue
         OnResized = GridResized
         OnCellDblClick = GridGpxCellDblClick
-        Viewport.Width = 422.000000000000000000
-        Viewport.Height = 427.000000000000000000
+        Viewport.Width = 414.000000000000000000
+        Viewport.Height = 395.000000000000000000
         object GpxName: TStringColumn
           Touch.InteractiveGestures = [Zoom, Pan, Rotate, TwoFingerTap, PressAndTap, LongTap, DoubleTap]
           Header = 'Name'
@@ -483,8 +483,8 @@ object TabbedForm: TTabbedForm
         OnGetValue = GridTripsGetValue
         OnResized = GridResized
         OnCellDblClick = GridTripsCellDblClick
-        Viewport.Width = 422.000000000000000000
-        Viewport.Height = 427.000000000000000000
+        Viewport.Width = 414.000000000000000000
+        Viewport.Height = 395.000000000000000000
         object TripFix: TCheckColumn
           Header = 'Fix'
           HeaderSettings.TextSettings.WordWrap = False
@@ -567,8 +567,8 @@ object TabbedForm: TTabbedForm
         OnGetValue = GridPOIGetValue
         OnResized = GridResized
         OnCellDblClick = GridPOICellDblClick
-        Viewport.Width = 422.000000000000000000
-        Viewport.Height = 427.000000000000000000
+        Viewport.Width = 414.000000000000000000
+        Viewport.Height = 395.000000000000000000
         object POIName: TStringColumn
           Header = 'Name'
           HeaderSettings.TextSettings.WordWrap = False
@@ -52714,8 +52714,8 @@ object TabbedForm: TTabbedForm
       OnGetValue = GridSettingsGetValue
       OnSetValue = GridSettingsSetValue
       OnResized = GridResized
-      Viewport.Width = 312.000000000000000000
-      Viewport.Height = 359.000000000000000000
+      Viewport.Width = 304.000000000000000000
+      Viewport.Height = 327.000000000000000000
       object SettingKey: TStringColumn
         Header = 'Key'
         HeaderSettings.TextSettings.WordWrap = False
@@ -52959,8 +52959,8 @@ object TabbedForm: TTabbedForm
       Options = [ColumnResize, ColumnMove, ColLines, RowLines, Tabs, Header, HeaderClick, AutoDisplacement]
       OnGetValue = GridHtmlGetValue
       OnCellDblClick = GridHtmlCellDblClick
-      Viewport.Width = 250.000000000000000000
-      Viewport.Height = 345.000000000000000000
+      Viewport.Width = 242.000000000000000000
+      Viewport.Height = 305.000000000000000000
       object HtmlFile: TStringColumn
         Header = 'Route/Track'
         HeaderSettings.TextSettings.WordWrap = False
@@ -52978,8 +52978,9 @@ object TabbedForm: TTabbedForm
         Align = Right
         StyledSettings = [Family, Size, Style]
         Position.X = 170.000000000000000000
+        Position.Y = 12.000000000000000000
         Size.Width = 80.000000000000000000
-        Size.Height = 55.000000000000000000
+        Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
         StyleLookup = 'toolbutton'
         Text = 'Done'
@@ -52989,8 +52990,9 @@ object TabbedForm: TTabbedForm
       object SpbShowOrShareHtml: TSpeedButton
         Align = Left
         StyledSettings = [Family, Size, Style]
+        Position.Y = 12.000000000000000000
         Size.Width = 80.000000000000000000
-        Size.Height = 55.000000000000000000
+        Size.Height = 30.000000000000000000
         Size.PlatformDefault = False
         StyleLookup = 'toolbutton'
         Text = 'Show'
