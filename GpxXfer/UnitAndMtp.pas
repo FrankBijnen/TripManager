@@ -399,6 +399,8 @@ procedure TMtpDevice.OpenDevice;
 var
   TmpDeviceInfo: JMtpDeviceInfo;
   Retries: integer;
+  OpsIndex: integer;
+  OpsSup: TJavaArray<integer>;
 begin
   LogDebug('OpenDevice', 'Start');
   FConnection := JUsbDeviceConnection(FUsbManager.openDevice(CurDevice.UsbDevice));
@@ -413,6 +415,20 @@ begin
   TmpDeviceInfo := FMtpDevice.getDeviceInfo;
   if (TmpDeviceInfo <> nil) then
     LogDebug('OpenDevice', Format('getDeviceInfo %s', [JStringToString(TmpDeviceInfo.toString)]));
+
+  LogDebug('OpenDevice', Format('TmpDeviceInfo operations supported: %s', [JStringToString(TmpDeviceInfo.getModel)]));
+  OpsSup := TmpDeviceInfo.getOperationsSupported;
+  for OpsIndex := 0 to OpsSup.Length -1 do
+  begin
+    if (OpsSup[OpsIndex] = FMtpConst.OPERATION_FORMAT_STORE) then
+      LogDebug('OpenDevice', 'OPERATION_FORMAT_STORE');
+    if (OpsSup[OpsIndex] = FMtpConst.OPERATION_DELETE_OBJECT) then
+      LogDebug('OpenDevice', 'OPERATION_DELETE_OBJECT');
+    if (OpsSup[OpsIndex] = FMtpConst.OPERATION_SEND_OBJECT_INFO) then
+      LogDebug('OpenDevice', 'OPERATION_SEND_OBJECT_INFO');
+    if (OpsSup[OpsIndex] = FMtpConst.OPERATION_SEND_OBJECT) then
+      LogDebug('OpenDevice', 'OPERATION_SEND_OBJECT');
+  end;
 
   Retries := 0;
   FStorageIds := FMtpDevice.getStorageIds;
@@ -627,20 +643,30 @@ var
   InFile: JFile;
   InUri: Jnet_Uri;
   PFD: JParcelFileDescriptor;
+  LogMsg: string;
+  DeletedExisting: boolean;
 begin
   LogDebug('SendFile', 'Start:' + ASource.Name);
   result := false;
   try
-    if (LookupPath(ADestPath)) then
-    begin
+    try
+      if (LookupPath(ADestPath) = false) then
+      begin
+        LogDebug('SendFile', 'DestPath not found:' + ADestPath);
+        exit;
+      end;
+
       AFileList := TFileList.Create(true);
       try
         if (GetFileList(AFileList, ASource.Name) > 0) then
         begin
-          LogDebug('Delete existing object:', Format('%d', [AFileList[0].ObjId]));
-          if not FMtpDevice.deleteObject(AFileList[0].ObjId) then
-            raise Exception.Create(Format('Could not delete existing object:%s%s', [#10, ASource.Name]));
+          DeletedExisting := FMtpDevice.deleteObject(AFileList[0].ObjId);
+          LogMsg := Format('Deleted existing object Id:%d Name:%s ==> %s', [AFileList[0].ObjId, ASource.Name, Ok_NOK[DeletedExisting]]);
+          LogDebug('SendFile', LogMsg);
+          if not DeletedExisting then
+            raise Exception.Create(LogMsg);
         end;
+
         Builder := TJMtpObjectInfo_Builder.JavaClass.init;
         Builder.setStorageId(FStorageId);
         Builder.setName(StringToJString(ASource.Name));
@@ -651,15 +677,11 @@ begin
         Builder.setDateCreated(DateTimeToUnix(ASource.Created, true) * 1000);
         Builder.setDateModified(DateTimeToUnix(Now, true) * 1000);
 
-        LogDebug('SendFile', 'Builder.build');
         SendObjectId := Builder.build;
-        LogDebug('SendFile', 'Builder.build done');
-
+        LogMsg := Format('Builder.build ==> %s', [Ok_NOK[SendObjectId <> nil]]);
+        LogDebug('SendFile', LogMsg);
         if (SendObjectId = nil) then
-        begin
-          LogDebug('SendFile', 'SendObjectId is nil');
-          exit;
-        end;
+          raise Exception.Create(LogMsg);
 
         LogDebug('SendFile', Format('SendObjectId.Name: %s', [JStringtoString(SendObjectId.getName)]));
         LogDebug('SendFile', Format('SendObjectId.StorageId: %d', [SendObjectId.getStorageId]));
@@ -672,48 +694,43 @@ begin
         LogDebug('SendFile', Format('SendObjectId.Date Created: 0x%s', [IntTohex(SendObjectId.getDateCreated, 16)]));
         LogDebug('SendFile', Format('SendObjectId.Date Modified: 0x%s', [IntTohex(SendObjectId.getDateModified, 16)]));
 
-        LogDebug('SendFile', 'sendObjectInfo');
         NewObjectId := FMtpDevice.sendObjectInfo(SendObjectId);
-        LogDebug('SendFile', 'sendObjectInfo done');
+
+        LogMsg := Format('sendObjectInfo ==> %s', [Ok_NOK[NewObjectId <> nil]]);
+        LogDebug('SendFile', LogMsg);
         if (NewObjectId = nil) then
-        begin
-          LogDebug('SendFile', 'NewObjectId is nil');
-          exit;
-        end;
+          raise Exception.Create(LogMsg);
 
         InFile := TJFile.JavaClass.init(StringToJString(TPath.Combine(ASource.Path, ASource.Name)));
         InUri := TJnet_Uri.JavaClass.fromFile(InFile);
-        LogDebug('SendFile', 'openFileDescriptor');
         PFD := TAndroidHelper.Context.getContentResolver.openFileDescriptor(InUri, StringToJString('r'));
+
+        LogMsg := Format('openFileDescriptor ==> %s', [Ok_NOK[PFD <> nil]]);
+        LogDebug('SendFile', LogMsg);
         if (PFD = nil) then
-        begin
-          LogDebug('SendFile', 'PFD is nil');
-          exit;
-        end;
-        LogDebug('SendFile', 'openFileDescriptor done');
+          raise Exception.Create(LogMsg);
 
         try
-          LogDebug('SendFile', Format('sendObject Size:%d', [ASource.Size]));
           result := FMtpDevice.sendObject(NewObjectId.getObjectHandle, ASource.Size, PFD);
-          LogDebug('SendFile', 'sendObject done');
+
+          LogDebug('SendFile', Format('sendObject: %s', [Ok_NOK[result]]));
         finally
           PFD.close;
         end;
+
       finally
         AFileList.Free;
       end;
+    except
+      on E:Exception do
+      begin
+        LogDebug('SendFile', E.Message);
+        raise;
+      end;
     end;
-  except
-    on E:Exception do
-    begin
-      LogDebug('SendFile', E.Message);
-      raise;
-    end;
+  finally
+    LogDebug('SendFile', Format('%s: %s', [ASource.Name, Ok_NOK[result]]));
   end;
-  if (result = false) then
-    LogDebug('SendFile', 'Not OK:' + ASource.Name)
-  else
-    LogDebug('SendFile', 'OK:' + ASource.Name);
 end;
 
 constructor TUSBReceiver.Create(Owner: TMtpDevice);
@@ -730,7 +747,7 @@ begin
 
   if (JStringToString(intent.getAction) = FMtpDevice.UsbPermission) then
   begin
-    // Check if Granted by calling hasPermission again.
+    // Set Granted by calling hasPermission again.
     // intent.getBooleanExtra(TJUsbManager.JavaClass.EXTRA_PERMISSION_GRANTED, False); always returns false
     Granted := Assigned(FMtpDevice.FUsbManager) and
                Assigned(FMtpDevice.CurDevice) and
